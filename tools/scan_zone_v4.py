@@ -32,7 +32,7 @@ need=[(nk,ek) for nk in range(n0,n1+1) for ek in range(e0,e1+1)];nt=0
 for nk in range(n0-1,n1+2):
     for ek in range(e0-1,e1+2):
         if TS.load_tile(nk,ek) is not None and (nk,ek) in need:nt+=1
-if nt==0:print("ERROR: no LiDAR tiles here - outside the 0.5 m coverage, or ANCPI is offline and this area is not in the demo mirror. The green area on the map (Dolj, Gorj, Mehedinți, Caraș-Severin) works while ANCPI is offline.");sys.exit(2)
+if nt==0:print("ERROR: no LiDAR tiles here - outside the 0.5 m coverage, or ANCPI is offline and this area is not in the tile mirror. The green area on the map (Dolj, Gorj, Mehedinți, Caraș-Severin) works while ANCPI is offline.");sys.exit(2)
 print(f"{nt} of {len(need)} tiles in zone ({KM}km); running v4 scanner (fingerprint detect -> fused decision)...",flush=True)
 c1=_t3844.transform(est-half,nord-half);c2=_t3844.transform(est+half,nord+half)
 mos,xll,ytop,area=TS.scan_laki3(min(c1[0],c2[0]),max(c1[0],c2[0]),min(c1[1],c2[1]),max(c1[1],c2[1]))
@@ -58,7 +58,7 @@ with open(f'{H}/detected_mounds.csv','w',newline='') as fo:
 # ── zone_view.jpg: hillshade-ul zonei + marcaje
 def hshade(dem,cs=0.5):
     """Umbrire clasică (o lumină din NV, 45°), contrast mediu — stilul ales de Andrei pe planșe (26.09)."""
-    gy,gx=np.gradient(dem.astype(np.float64),cs);slope=np.arctan(np.hypot(gx,gy));aspect=np.arctan2(-gy,gx)
+    gy,gx=np.gradient(dem.astype(np.float64),cs);slope=np.arctan(np.hypot(gx,gy));aspect=np.arctan2(gy,-gx)  # downslope direction: light from the NW, mounds look raised
     alt=math.radians(45);azr=math.radians(360-315+90)
     h=np.clip(math.sin(alt)*np.cos(slope)+math.cos(alt)*np.sin(slope)*np.cos(azr-aspect),0,1)
     lo,hi=np.percentile(h,1),np.percentile(h,99);u=np.clip((h-lo)/(hi-lo+1e-9),0,1)**1.4
@@ -118,7 +118,7 @@ if kept:
         py=int((ytop-r['N'])/CS);pxx=int((r['E']-xll)/CS);HW=300
         w=fill[max(0,py-HW):py+HW,max(0,pxx-HW):pxx+HW]
         cx=(i%cols)*2*P;cy=(i//cols)*(P+40)
-        db.text((cx+6,cy+4),f"#{i+1} scor {r['fuse']:.2f} · {r['lat']:.5f}, {r['lon']:.5f}",fill=(255,200,80),font=FT)
+        db.text((cx+6,cy+4),f"#{i+1} score {r['fuse']:.2f} · {r['lat']:.5f}, {r['lon']:.5f}",fill=(255,200,80),font=FT)
         if w.shape==(2*HW,2*HW):
             hh=Image.fromarray(hshade(w)).resize((P-2,P-2),Image.LANCZOS).convert('RGB')
             c0y=int(r['N']-ytop)  # SLRM pe grila 2m a scanerului
