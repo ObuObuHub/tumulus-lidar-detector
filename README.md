@@ -21,7 +21,7 @@ pip install -r requirements.txt
 python tools/tumul_scan.py 23.513 23.537 44.038 44.056 candidates.csv
 ```
 
-Scans a lon/lat box (W E S N) and writes ranked candidates (lon, lat, fused score, per-signal
+Scans a lon/lat box (W E S N) and writes the ranked candidates inside it (lon, lat, fused score, per-signal
 columns). Tiles download on demand; missing tiles are reported, and no data stops with an error. The
 box above is in Dolj and works while ANCPI is offline. Thresholds and filters: environment
 variables in `tools/tumul_scan.py`.
@@ -35,7 +35,7 @@ variables in `tools/tumul_scan.py`.
 
 | Benchmark | Result |
 |---|---|
-| Official register (eISM), 48 unseen tumuli | 31% recovered (50% with visible relief) |
+| Official register (eISM), 41 tumuli not used to train the network | 37% recovered (50% with visible relief) |
 | Catane, development area, 26 labels | 21/26 at the operating point |
 | Dolj county scan | 635 of 1,198 candidates mound-shaped on visual review; 93.5% >100 m from any registered site |
 | Foreign kurgans, Poland, 1 m | AUROC 0.71; 27% of catalogue kurgans |
@@ -49,7 +49,7 @@ python tools/benchmark.py your_gt.csv combined_cnn.pt
 ```
 
 Benchmarks the single-channel core (`combined_cnn.pt`) against your ground-truth CSV at real
-prevalence: AUPRC, recall, false positives. Missing tiles are reported.
+prevalence: AUPRC, recall, false positives. Tiles download on demand; missing tiles are reported.
 
 ## Repository layout
 

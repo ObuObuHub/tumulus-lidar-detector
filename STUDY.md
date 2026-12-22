@@ -8,8 +8,8 @@ We present a detector of burial mounds (kurgans) in LiDAR for the plains of Roma
 of ploughing have flattened many mounds and official catalogues are incomplete. The central data idea
 is **morphology transfer**: the network learns dome shape from Danish mounds, while the
 counter-examples come from Romanian terrain. The core is a small CNN (~23,000 parameters), embedded in
-a chain that fuses visual recognition with morphometry and with curvature filters. It recovers 31% of
-48 unseen tumuli from the official register (50% of those with visible relief) and transfers only
+a chain that fuses visual recognition with morphometry and with curvature filters. It recovers 37% of
+41 register tumuli not used to train the network (50% of those with visible relief) and transfers only
 partially to foreign kurgans. Its role is prospection on 0.5 m LiDAR; confirmation remains field survey.
 
 ## 1. Problem
@@ -37,7 +37,8 @@ noise). Declared risk: the class imbalance is the biggest danger for Romanian sp
 ## 3. Model
 
 A small CNN (~23k parameters), 128×128 px input windows covering 80 m of terrain at 2 m effective
-resolution (multidirectional hillshade; the production CNN adds SLRM, slope, roughness):
+resolution (multidirectional hillshade, lit mainly from the south-east; the production CNN adds SLRM,
+slope, roughness):
 
 ```
 Conv2d(→16,3×3,s2)→ReLU → Conv2d(→32)→ReLU → Conv2d(→64)→ReLU → AdaptiveAvgPool → Linear(64→1)
@@ -61,7 +62,8 @@ and the edge of a filled gap looks like a step.
 ![Figure 2. Three mounds, from erased to prominent.](assets/figs/fig2_flattened_mounds.png)
 
 **Figure 2.** Three mounds accepted on visual review (0.65 / 2.12 / 4.82 m): the diameter stays ~32 m
-while the height nearly vanishes, so the detector works on shape, not amplitude.
+while the height nearly vanishes, so the detector works on shape, not amplitude. In all figures the hillshade
+is the network's input, lit mainly from the south-east: a mound is dark on its north-west side.
 
 ## 5. Discriminating mimics
 
@@ -70,7 +72,7 @@ setting. Two choices address them: the recognition + morphometry fusion (each ca
 misses), and curvature as a filter after the network (Grad-CAM showed the network confuses linear
 banks with domes; curvature was noise inside the network, but signal as a filter).
 
-Measured on 541 mimics and 635 visually reviewed mound candidates: no single signal dominates, but combined they give AUC 0.94 (0.85 on a held-out set); the strongest are contour
+Measured on 541 mimics and 635 visually reviewed mound candidates: no single signal dominates, but combined they give AUC 0.94 (0.85 on 292 held-out candidates); the strongest are contour
 linearity and circularity. The inspiration came from the ABCD criteria of dermatoscopy. Curvature as a
 fifth input channel helps in other work; here it was noise, so we use it as a filter, not as an input.
 
@@ -78,19 +80,20 @@ fifth input channel helps in other work; here it was noise, so we use it as a fi
 
 ## 6. Evaluation
 
-### 6.1 Official register (independent test)
+### 6.1 Official register
 
-48 eISM tumuli (Dolj, Olt) in the 0.5 m coverage, none used as training positives. Detection within
-50 m:
+48 eISM tumuli (Dolj, Olt) in the 0.5 m coverage area; 7 have no LiDAR data at the registered point, leaving 41.
+None was used to train the network, but 9 of the 15 recovered were among the reviewed candidates used to
+fit the mimic filters, so the result may be optimistic. Detection within 50 m:
 
 | Subset | Recovered |
 |---|---|
-| All | **15/48 = 31%** (95% CI 20–45%) |
-| Visible relief (SLRM peak ≥ 0.3 m) | 13/26 = 50% |
-| No visible relief | 2/22 = 9% |
+| All with LiDAR data | **15/41 = 37%** (95% CI 24–52%) |
+| Visible relief (SLRM peak ≥ 0.3 m with a dome-like shape) | 13/26 = 50% |
+| No visible relief | 2/15 = 13% |
 
 On visual review, none of the 13 missed mounds with visible relief shows a recognisable dome: the
-automatic 0.3 m criterion overcounts, and the register states no positional precision. The register is
+automatic criterion overcounts, and the register states no positional precision. The register is
 incomplete (50 tumuli in Dolj), so it measures recall, not precision.
 
 ### 6.2 Catane (development area)
@@ -106,8 +109,9 @@ signature were excluded after the run (all among the misses).
 | 22 kept | Single-channel core (trained on 13 of them) | 0.68 | 16/22 | 6 |
 | 22 kept | Single-channel core retrained without Catane (2 runs) | 0.16 · 0.28 | 17/22 · 5/22 | 275 · 13 |
 
-Removing Catane from training cuts the core's AUPRC from 0.68 to 0.16–0.28. At the operating point: 21/26
-labels (81%), plus 19 detections outside the labels (Figure 4).
+Removing Catane from training cuts the core's AUPRC from 0.68 to 0.16–0.28. The table merges
+detections closer than 80 m; the scanner lists them separately and finds 21/26 labels (81%), plus 19
+detections outside the labels (Figure 4).
 
 ![Figure 4. Catane labels at the operating point.](assets/figs/fig4_catane_benchmark.png)
 
@@ -140,7 +144,9 @@ signature (ploughed-out kurgan). CNN = recognition score; relief = the signature
 
 ## 8. Limitations
 
-- Recall on the official register: 31% (50% with visible relief) — a prospection aid, not an inventory.
+- Recall on the official register: 37% (50% with visible relief) — a prospection aid, not an inventory.
+- Borderline scores depend slightly on the size of the scanned area (1 of 30 mounds changed side between
+  1 km and 3 km squares).
 - No blind test yet: Catane is a development area.
 - Benefit of the Danish positives not yet demonstrated.
 - Very small mounds (<~15 m) are under-detected; precision collapses at ≥2–5 m resolution.
