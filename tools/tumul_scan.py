@@ -281,10 +281,10 @@ def scan_laki3(W_LON,E_LON,S_LAT,N_LAT):
             nt+=1
             ox=int((ek*1000-xll)/0.5);oy=int((ytop-(nk+1)*1000)/0.5);mos[oy:oy+2000,ox:ox+2000]=d[:2000,:2000]
     area=float(np.isfinite(mos).sum())*0.25/1e6
-    print(f"mozaic: {nt} dale, ~{area:.0f} km²",flush=True)
+    print(f"mosaic: {nt} tiles, ~{area:.0f} km² (box + margin)",flush=True)
     if miss:
         print(f"WARNING: {len(miss)} of {nt+len(miss)} tiles (box + 400 m margin) are missing - outside the 0.5 m coverage,"
-              f" or not downloadable (ANCPI offline, not in the demo mirror). That ground was NOT scanned: "
+              f" or not downloadable (ANCPI offline, not in the tile mirror). That ground was NOT scanned: "
               f"{' '.join(miss[:12])}{' ...' if len(miss)>12 else ''}",flush=True)
     return mos,xll,ytop,area
 def main():
@@ -292,15 +292,19 @@ def main():
     mos,xll,ytop,area=scan_laki3(W_LON,E_LON,S_LAT,N_LAT)
     if area<=0:
         print("ERROR: no LiDAR data for this box - outside the 0.5 m coverage (Oltenia / south-west Romania), or ANCPI is offline"
-              " and the box is not in the demo mirror. Nothing was scanned; no output written.",flush=True);sys.exit(2)
+              " and the box is not in the tile mirror. Nothing was scanned; no output written.",flush=True);sys.exit(2)
     cands,S=scan(mos,0.5)
-    keep=[c for c in cands if c['keep']]
+    keep=[];outside=0
+    for c in cands:
+        if not c['keep']:continue
+        c['lon'],c['lat']=_TFi.transform(xll+c['x2']*2.0,ytop-c['y2']*2.0)
+        if W_LON<=c['lon']<=E_LON and S_LAT<=c['lat']<=N_LAT:keep.append(c)
+        else:outside+=1   # found in the context margin, not in the requested box
     with open(OUT,'w',newline='') as fo:
         w=csv.writer(fo);w.writerow(['lon','lat','fuse','z_mf','mahal','cnn','asym','border'])
         for c in sorted(keep,key=lambda c:-(c['fuse'])):
-            e=xll+c['x2']*2.0;n=ytop-c['y2']*2.0;lo,la=_TFi.transform(e,n)
-            w.writerow([f"{lo:.6f}",f"{la:.6f}",f"{c['fuse']:.3f}",f"{c['z_mf']:.0f}",f"{c['mahal']:.2f}",
+            w.writerow([f"{c['lon']:.6f}",f"{c['lat']:.6f}",f"{c['fuse']:.3f}",f"{c['z_mf']:.0f}",f"{c['mahal']:.2f}",
                         f"{c['cnn']:.3f}" if not math.isnan(c['cnn']) else '',
                         f"{c['asym']:.3f}" if c['asym'] is not None else '',f"{c['border']:.2f}" if c['border'] is not None else ''])
-    print(f"propuneri: {len(cands)} | FINALE (formulă>={FUSE_THR}): {len(keep)} ({len(keep)/max(area,1e-9):.2f}/km²) -> {OUT}",flush=True)
+    print(f"proposals: {len(cands)} | kept in the box (score >= {FUSE_THR} + filters): {len(keep)} -> {OUT}"+(f" | {outside} more just outside the box, not listed" if outside else ""),flush=True)
 if __name__=='__main__': main()

@@ -3,13 +3,13 @@
 # pe bbox-ul ground-truth-ului (LAKI3 0.5m, single-scară = mod de operare), potrivește detecțiile la GT,
 # raportează precizie/recall/F1 la prag de operare + AUPRC la PREVALENȚA REALĂ (PR la nivel de detecție) + FP/km².
 # GT_CSV = coloane lon,lat (movile confirmate, held-out). -> stdout metrics. NU atinge nimic.
-import os,sys,math,subprocess,csv
+import os,sys,math,csv,importlib.util
 import numpy as np
 from PIL import Image,ImageFilter
 import torch,torch.nn as nn
 H=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));dev=torch.device('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
 GT=sys.argv[1];MODEL=sys.argv[2] if len(sys.argv)>2 else f'{H}/combined_cnn.pt';MATCH=float(sys.argv[3]) if len(sys.argv)>3 else 50.0
-CACHE=os.environ.get("LAKI3_CACHE","/tmp/laki3");CS=0.5;os.makedirs(CACHE,exist_ok=True)
+CACHE=os.environ.setdefault("LAKI3_CACHE","/tmp/laki3");CS=0.5;os.makedirs(CACHE,exist_ok=True)
 import pyproj
 _TF={}
 def _tf(s,t):
@@ -18,33 +18,9 @@ def _tf(s,t):
 def trans(pts,s,t):
     if not pts:return []
     tf=_tf(s,t);return [tuple(tf.transform(a,b)) for a,b in pts]
-def dl(nk,ek):
-    p=f"{CACHE}/{nk}_{ek}.npy"
-    if os.path.exists(p):
-        try:return np.load(p)
-        except:pass
-    z=f"{CACHE}/{nk}_{ek}.zip"
-    if not os.path.exists(z):  # ANCPI întâi; dacă e căzut, oglinda GitHub a zonei demo (TILE_MIRROR)
-        for base in ("https://geoportal.ancpi.ro/laki3_mnt/zip",os.environ.get("TILE_MIRROR","https://github.com/ObuObuHub/tumulus-lidar-detector/releases/download/demo-tiles")):
-            subprocess.run(["curl","-sfL","--connect-timeout","8","--max-time","120","-o",z,f"{base}/{nk}_{ek}.zip"],check=False)
-            try:
-                import zipfile
-                if zipfile.is_zipfile(z):break
-            except Exception:pass
-            if os.path.exists(z):os.remove(z)
-    try:import zipfile;zf=zipfile.ZipFile(z)
-    except:
-        if os.path.exists(z):os.remove(z)
-        return None
-    asc=[n for n in zf.namelist() if n.lower().endswith('.asc')]
-    if not asc:return None
-    raw=zf.read(asc[0]).decode('latin-1').replace(',','.');lines=raw.split('\n');hdr={};i=0
-    while i<len(lines):
-        pp=lines[i].split()
-        if len(pp)>=2 and pp[0].lower() in ('ncols','nrows','xllcorner','yllcorner','cellsize','nodata_value'):hdr[pp[0].lower()]=float(pp[1]);i+=1
-        else:break
-    nc=int(hdr['ncols']);nr=int(hdr['nrows']);nd=hdr.get('nodata_value',-9999)
-    d=np.fromstring(' '.join(lines[i:]),sep=' ',dtype=np.float32)[:nc*nr].reshape(nr,nc);d[d==nd]=np.nan;np.save(p,d);return d
+# tiles come from the scanner's own loader: cache -> ANCPI -> project tile mirror -> demo tiles
+_ts=importlib.util.spec_from_file_location("ts",f"{H}/tools/tumul_scan.py");TS=importlib.util.module_from_spec(_ts);_ts.loader.exec_module(TS)
+dl=TS.load_tile
 def hs(dem,cs,azs=(315,45,135,225,270,0),alt=35):
     gy,gx=np.gradient(dem,cs);sl=np.arctan(np.hypot(gx,gy));asp=np.arctan2(-gy,gx);o=np.zeros_like(dem);ar=math.radians(alt)
     for az in azs: azr=math.radians(360-az+90);o+=np.clip(np.sin(ar)*np.cos(sl)+np.cos(ar)*np.sin(sl)*np.cos(azr-asp),0,1)
@@ -70,7 +46,7 @@ for nk in range(n0,n1+1):
         d=dl(nk,ek)
         if d is None: miss.append(f"{nk}_{ek}"); continue
         nt+=1;ox=int((ek*1000-xll0)/CS);oy=int((ytop0-(nk+1)*1000)/CS);mos[oy:oy+2000,ox:ox+2000]=d[:2000,:2000]
-if nt==0:print("ERROR: no LAKI3 tiles over the GT bbox - area not covered (Romania only), OR the tile download failed (check network / geoportal.ancpi.ro / curl)");sys.exit(2)
+if nt==0:print("ERROR: no LAKI3 tiles over the GT bbox - outside the 0.5 m coverage (Oltenia / south-west Romania), or the tile download failed (check the network)");sys.exit(2)
 area_km2=(np.isfinite(mos).sum())*(CS*CS)/1e6
 print(f"BENCHMARK {os.path.basename(GT)} | {len(gt)} GT | {nt} tiles | ~{area_km2:.1f} km² scanned | model {os.path.basename(MODEL)}",flush=True)
 if miss:print(f"WARNING: {len(miss)} of {nt+len(miss)} tiles over the GT bbox are missing (outside coverage, or not downloadable): {' '.join(miss[:12])}{' ...' if len(miss)>12 else ''}",flush=True)
