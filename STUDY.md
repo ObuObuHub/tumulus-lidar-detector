@@ -9,8 +9,8 @@ of ploughing have flattened many mounds and official catalogues are incomplete. 
 is **morphology transfer**: the network learns dome shape from Danish mounds, while the
 counter-examples come from Romanian terrain. The core is a small CNN (~23,000 parameters), embedded in
 a chain that fuses visual recognition with morphometry and with curvature filters. It recovers 37% of
-41 register tumuli not used to train the network (50% of those with visible relief). In small blind tests it found
-5 of 6 mounds on 16 km² of plain, but only 30% of its detections in a hilly county were judged mounds. It transfers
+41 register tumuli not used to train the network (50% of those with visible relief). In blind tests it found
+5 of 6 mounds on a plain, while in a hilly county 30% of its detections were mounds. It transfers
 only partially to foreign kurgans. Its role is prospection on 0.5 m LiDAR; confirmation remains field survey.
 
 ## 1. Problem
@@ -30,11 +30,9 @@ thousands, and take the negatives from the working terrain; both are trained joi
   Timiș, Oltenia): 1,500 + 105 for the production CNN, 21,564 + 146 for the single-channel core.
 - **Negatives:** mostly Romanian (plain, hills, villages, ploughland, dikes), plus mimics from the
   model's own false positives: ~10,800 (production CNN), ~52,000 (core).
-- **Label noise:** about 165 negatives of the production CNN lie within 40 m of mounds later accepted on visual
-  review. Retrained without them (three seeds, equal false-alarm budget), the network alone finds 10, 11 and 10 of 12
-  clear RAN mounds (6.4) outside its training data, against 5, 6 and 7 for the controls; on the register, Milostea and
-  the 6.3 block the difference is small. In the full chain the retrained networks find 22 of the 25 clear RAN mounds and
-  the released one 23, so the released network was kept.
+- **Label noise:** about 165 of the production CNN's negatives lie within 40 m of mounds later accepted on review.
+  Retraining without them improved the network alone (10–11 of 12 unseen RAN mounds, against 5–7) but not the full
+  chain (22/25, against 23/25), so the released network was kept.
 
 Each source contributes both positives and negatives, so source identity cannot become a shortcut.
 The benefit of the Danish positives is not yet demonstrated (one ablation run, within run-to-run
@@ -89,8 +87,8 @@ fifth input channel helps in other work; here it was noise, so we use it as a fi
 ### 6.1 Official register
 
 48 eISM tumuli (Dolj, Olt) in the 0.5 m coverage area; 7 have no LiDAR data at the registered point, leaving 41.
-None was used to train the network. 9 of the 15 recovered were among the reviewed candidates used to fit the mimic
-filters, but the filters do not drive the result: without them the chain recovers the same 15/41. Detection within 50 m:
+None was used to train the network. 9 of the 15 recovered were in the filter-fitting set, but without the filters the
+result is the same. Detection within 50 m:
 
 | Subset | Recovered |
 |---|---|
@@ -130,39 +128,20 @@ with the reason for each cut.
 
 ### 6.3 Blind tests
 
-| Test | Area | Result |
-|---|---|---|
-| Block with mounds | Dolj–Olt plain, 16 km² | 5/6 mounds found (95% CI 44–97%), no other detections |
-| Block without certain mounds | Mehedinți, 16 km² | no detections |
-| Review of detections | Gorj, hilly county | 12/40 judged mounds = 30% (18–45%) |
+| Test | Result |
+|---|---|
+| Dolj–Olt plain, 16 km², marked before the scan | 5/6 mounds (95% CI 44–97%), no other detections |
+| Mehedinți, 16 km², no certain mounds | no detections |
+| Gorj, hills, 40 detections reviewed without scores | 12 mounds = 30% (18–45%) |
 
-In the Dolj–Olt block two readers marked the relief separately before the scan. Five mounds were marked by both, and
-the detector found all five. A sixth, marked by one reader and agreed on afterwards, was missed. Six more places stayed
-uncertain and are not counted. One of the six mounds was among the candidates used to fit the mimic filters.
-
-In Gorj, 40 detections were mixed with 40 candidates rejected just below the threshold, and the author marked them
-without scores. 5 of the 12 mounds among the detections were clear or moderate, the rest faint. 4 of the 40 rejected
-candidates were mounds too, 3 of them clear.
-
-That review led to the known barrow cemetery of Milostea (Vâlcea, RAN 173105.01), where the author then marked 20 mounds:
-the detector had found 3 of them (15%, 5–36%).
+On the plain, two readers marked five of the mounds independently; the sixth, the one missed, was agreed on afterwards.
+One of the six was in the filter-fitting set. In Gorj, 4 of 40 candidates rejected near the threshold were also mounds.
 
 ### 6.4 Tumuli of the national repertory (RAN)
 
-52 registered tumuli with a usable position (Dolj 31, Mehedinți 11, Caraș-Severin 10), none of them among the
-41 of section 6.1. The relief was judged by one reader before the detector's output was read; no
-archaeologist has checked it. Detection within 30 m:
-
-| Relief at the registered point | Tumuli | Detected |
-|---|---|---|
-| Clear mound | 25 | **23** (92%, 95% CI 75–98%) |
-| Faint | 11 | 1 |
-| None | 12 | 1 |
-| No LiDAR data | 4 | – |
-
-15 of the 25 clear mounds were in the training data or in the Catane development area. Of the other 10, 8 were detected
-(80%, 49–94%); two of these 10 were among the candidates used to fit the mimic filters. Detections elsewhere in the
-scanned windows were not reviewed, so this measures recall, not precision.
+Of 52 registered tumuli, 25 show a clear mound: 23 detected (95% CI 75–98%). Of the 10 outside the training data and
+Catane, 8 were detected (49–94%; two of the 10 were in the filter-fitting set). Where the relief is faint or absent: 2/23.
+Four have no LiDAR data. One reader judged the relief before seeing the detector's output; no archaeologist has checked it.
 
 ## 7. Generalization to foreign mounds
 
@@ -189,15 +168,15 @@ signature (ploughed-out kurgan). CNN = recognition score; relief = the signature
 - Recall on the official register: 37% (50% with visible relief) — a prospection aid, not an inventory.
 - Borderline scores depend slightly on the size of the scanned area (1 of 30 mounds changed side between
   1 km and 3 km squares).
-- The blind tests are small: 6 mounds in the plain and 40 reviewed detections in one hilly county.
-- Misses clear mounds in dense groups: 3 of 20 found at Milostea.
+- The blind tests are small.
+- Misses most mounds at the Milostea barrow cemetery: 3 of 20 detected (15%, 5–36%).
 - Benefit of the Danish positives not yet demonstrated.
 - Very small mounds (<~15 m) are under-detected; precision collapses at ≥2–5 m resolution.
 - Near-perfect mimics remain false positives; topographic openness, spatial priors and multispectral
   data do not separate them.
 - Class imbalance (Danish vs Romanian).
 - Filters calibrated for plains; they require recalibration for hills or another country.
-- Precision in the plains is not yet a number: it needs a blind review of detections there, with a second evaluator.
+- Precision in the plains is not yet measured.
 
 ## 9. Reproducibility and next steps
 
@@ -221,5 +200,4 @@ Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their 
 
 ---
 
-*Tools and experiments: AI coding agent, under the author's direction and verification. The agent was also the second
-reader of the Dolj–Olt block (6.3) and the reader of the relief in 6.4.*
+*Tools and experiments: AI coding agent, under the author's direction and verification; also second reader in 6.3 and reader in 6.4.*

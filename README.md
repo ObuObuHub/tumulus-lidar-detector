@@ -26,21 +26,19 @@ columns). Tiles download on demand; missing tiles are reported, and no data stop
 box above is in Dolj and does not need ANCPI's server. Thresholds and filters: environment
 variables in `tools/tumul_scan.py`.
 
-> ⚠ Since the July 2026 cyberattack, ANCPI's geoportal no longer serves the LAKI III tiles (last checked:
-> 23 December 2026). Scanning runs on this project's public copy,
-> [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles): 27,542 tiles of 1 km² in Dolj, Gorj,
-> Mehedinți and Caraș-Severin. To our knowledge it is the only place where they can still be downloaded.
-> Data © ANCPI, redistributed unmodified, with attribution.
+> ⚠ ANCPI no longer serves the LAKI III tiles (checked 23 December 2026). Scanning uses this project's copy,
+> [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles), to our knowledge the only one still
+> downloadable (Dolj, Gorj, Mehedinți, Caraș-Severin; © ANCPI, unmodified).
 
 ## Results
 
 | Benchmark | Result |
 |---|---|
 | Official register (eISM), 41 tumuli not used to train the network | 37% recovered (50% with visible relief) |
-| National repertory (RAN), 25 tumuli with clear relief | 23 detected; 8 of the 10 outside the training and development data |
-| Blind test, 16 km² of plain (Dolj–Olt) | 5 of 6 mounds, no other detections |
-| Blind review of 40 detections, hilly county (Gorj) | 12 judged mounds (30%) |
-| Milostea barrow cemetery, 20 mounds | 3 detected |
+| Registered tumuli with clear relief (RAN) | 23/25; 8/10 of those new to the model |
+| Blind test, plain, 16 km² | 5/6 mounds, no other detections |
+| Blind review, hills (Gorj) | 12 of 40 detections are mounds |
+| Milostea barrow cemetery | 3/20 |
 | Catane, development area, 26 labels | 21/26 at the operating point |
 | Dolj county scan | 635 of 1,198 candidates mound-shaped on visual review; 93.5% >100 m from any registered site |
 | Foreign kurgans, Poland, 1 m | AUROC 0.71; 27% of catalogue kurgans |
