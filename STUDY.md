@@ -27,8 +27,9 @@ Visible Romanian positives are few. The solution: borrow the shape where mounds 
 thousands, and take the negatives from the working terrain; both are trained jointly.
 
 - **Positives:** Danish mounds (*Fund og Fortidsminder*, Rundhøj, 0.4 m) plus Romanian mounds: 1,500 + 105 for the
-  production CNN, 21,564 + 146 for the single-channel core. The 105 are in Dolj (80) and Mehedinți (25) and were
-  accepted on relief shape, not excavated: 8 are registered tumuli, 95 are in none of the registers checked (RAN, eISM).
+  production CNN, 21,564 + 146 for the single-channel core. The 105 are in Dolj (80) and Mehedinți (25):
+  8 are registered tumuli, 2 lie on other registered sites, and 95 are in none of the registers checked (RAN, eISM) and
+  were accepted on relief shape only.
   The core also uses mounds from Arad and Timiș.
 - **Negatives:** mostly Romanian (plain, hills, villages, ploughland, dikes), plus mimics from the
   model's own false positives: ~10,800 (production CNN), ~52,000 (core).
