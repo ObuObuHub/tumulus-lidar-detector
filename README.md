@@ -3,8 +3,8 @@
 Detection of plain-field burial mounds (kurgans) in 0.5–1 m LiDAR. A small CNN (~23k parameters)
 learns dome shape from Danish mounds trained jointly with Romanian ones (cross-country morphology
 transfer). A matched filter proposes candidates; the CNN and a morphometric shape
-signature are fused noisy-OR into a single score; shape filters cut the mimics. Designed for mounds
-of ~20–40 m diameter. Built for prospection — confirmation remains field survey.
+signature are fused noisy-OR into a single score; filters using shape and the CNN score then remove many
+mimics. Designed for mounds of ~20–40 m diameter.
 
 **[STUDY.md](STUDY.md)** — method, evaluation, cross-country transfer, limitations.
 
@@ -62,11 +62,6 @@ prevalence: AUPRC, recall, false positives. Tiles download on demand; missing ti
 - `tools/benchmark.py` — benchmark of the single-channel core at real prevalence, user-supplied ground truth
 - `assets/` — fusion formula, mimic-filter models, morphometric fingerprint, demo map, figures
 - `multichannel_cnn.pt` (production chain), `combined_cnn.pt` (single-channel core) — trained weights
-
-## Ethics
-
-Coordinates of detected mounds are withheld to avoid facilitating looting; this repository ships the
-model and the method, not site locations.
 
 ## Data & credits
 
