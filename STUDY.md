@@ -9,8 +9,9 @@ of ploughing have flattened many mounds and official catalogues are incomplete. 
 is **morphology transfer**: the network learns dome shape from Danish mounds, while the
 counter-examples come from Romanian terrain. The core is a small CNN (~23,000 parameters), embedded in
 a chain that fuses visual recognition with morphometry and with curvature filters. It recovers 37% of
-41 register tumuli not used to train the network (50% of those with visible relief) and transfers only
-partially to foreign kurgans. Its role is prospection on 0.5 m LiDAR; confirmation remains field survey.
+41 register tumuli not used to train the network (50% of those with visible relief). In small blind tests it found
+5 of 6 mounds on 16 km² of plain, but only 30% of its detections in a hilly county were judged mounds. It transfers
+only partially to foreign kurgans. Its role is prospection on 0.5 m LiDAR; confirmation remains field survey.
 
 ## 1. Problem
 
@@ -29,6 +30,11 @@ thousands, and take the negatives from the working terrain; both are trained joi
   Timiș, Oltenia): 1,500 + 105 for the production CNN, 21,564 + 146 for the single-channel core.
 - **Negatives:** mostly Romanian (plain, hills, villages, ploughland, dikes), plus mimics from the
   model's own false positives: ~10,800 (production CNN), ~52,000 (core).
+- **Label noise:** about 165 negatives of the production CNN lie within 40 m of mounds later accepted on visual
+  review. Retrained without them (three seeds, equal false-alarm budget), the network alone finds 10, 11 and 10 of 12
+  clear RAN mounds (6.4) outside its training data, against 5, 6 and 7 for the controls; on the register, Milostea and
+  the 6.3 block the difference is small. In the full chain the retrained networks find 22 of the 25 clear RAN mounds and
+  the released one 23, so the released network was kept.
 
 Each source contributes both positives and negatives, so source identity cannot become a shortcut.
 The benefit of the Danish positives is not yet demonstrated (one ablation run, within run-to-run
@@ -83,8 +89,8 @@ fifth input channel helps in other work; here it was noise, so we use it as a fi
 ### 6.1 Official register
 
 48 eISM tumuli (Dolj, Olt) in the 0.5 m coverage area; 7 have no LiDAR data at the registered point, leaving 41.
-None was used to train the network, but 9 of the 15 recovered were among the reviewed candidates used to
-fit the mimic filters, so the result may be optimistic. Detection within 50 m:
+None was used to train the network. 9 of the 15 recovered were among the reviewed candidates used to fit the mimic
+filters, but the filters do not drive the result: without them the chain recovers the same 15/41. Detection within 50 m:
 
 | Subset | Recovered |
 |---|---|
@@ -122,6 +128,42 @@ detections outside the labels (Figure 4).
 **Figure 4b.** Grad-CAM on the 4 excluded no-signature labels and on the one faint real mound missed,
 with the reason for each cut.
 
+### 6.3 Blind tests
+
+| Test | Area | Result |
+|---|---|---|
+| Block with mounds | Dolj–Olt plain, 16 km² | 5/6 mounds found (95% CI 44–97%), no other detections |
+| Block without certain mounds | Mehedinți, 16 km² | no detections |
+| Review of detections | Gorj, hilly county | 12/40 judged mounds = 30% (18–45%) |
+
+In the Dolj–Olt block two readers marked the relief separately before the scan. Five mounds were marked by both, and
+the detector found all five. A sixth, marked by one reader and agreed on afterwards, was missed. Six more places stayed
+uncertain and are not counted. One of the six mounds was among the candidates used to fit the mimic filters.
+
+In Gorj, 40 detections were mixed with 40 candidates rejected just below the threshold, and the author marked them
+without scores. 5 of the 12 mounds among the detections were clear or moderate, the rest faint. 4 of the 40 rejected
+candidates were mounds too, 3 of them clear.
+
+That review led to the known barrow cemetery of Milostea (Vâlcea, RAN 173105.01), where the author then marked 20 mounds:
+the detector had found 3 of them (15%, 5–36%).
+
+### 6.4 Tumuli of the national repertory (RAN)
+
+52 registered tumuli with a usable position (Dolj 31, Mehedinți 11, Caraș-Severin 10), none of them among the
+41 of section 6.1. The relief was judged by one reader before the detector's output was read; no
+archaeologist has checked it. Detection within 30 m:
+
+| Relief at the registered point | Tumuli | Detected |
+|---|---|---|
+| Clear mound | 25 | **23** (92%, 95% CI 75–98%) |
+| Faint | 11 | 1 |
+| None | 12 | 1 |
+| No LiDAR data | 4 | – |
+
+15 of the 25 clear mounds were in the training data or in the Catane development area. Of the other 10, 8 were detected
+(80%, 49–94%); two of these 10 were among the candidates used to fit the mimic filters. Detections elsewhere in the
+scanned windows were not reviewed, so this measures recall, not precision.
+
 ## 7. Generalization to foreign mounds
 
 The production CNN on foreign mounds (public LiDAR, OSM catalogues; AUROC with 95% CI, recall at 0.5):
@@ -147,20 +189,21 @@ signature (ploughed-out kurgan). CNN = recognition score; relief = the signature
 - Recall on the official register: 37% (50% with visible relief) — a prospection aid, not an inventory.
 - Borderline scores depend slightly on the size of the scanned area (1 of 30 mounds changed side between
   1 km and 3 km squares).
-- No blind test yet: Catane is a development area.
+- The blind tests are small: 6 mounds in the plain and 40 reviewed detections in one hilly county.
+- Misses clear mounds in dense groups: 3 of 20 found at Milostea.
 - Benefit of the Danish positives not yet demonstrated.
 - Very small mounds (<~15 m) are under-detected; precision collapses at ≥2–5 m resolution.
 - Near-perfect mimics remain false positives; topographic openness, spatial priors and multispectral
   data do not separate them.
 - Class imbalance (Danish vs Romanian).
 - Filters calibrated for plains; they require recalibration for hills or another country.
-- Catalogue-based precision is not yet a number: it requires a second blind evaluator.
+- Precision in the plains is not yet a number: it needs a blind review of detections there, with a second evaluator.
 
 ## 9. Reproducibility and next steps
 
 Code in this repository. Test LiDAR: Environment Agency (UK), PDOK AHN (NL), GUGiK (PL). Next steps:
-(1) a blind test on a new area, labelled before scanning; (2) field survey of a sample of candidates;
-(3) a second blind evaluator; (4) a head-to-head benchmark against the best kurgan method in the
+(1) larger blind tests in the plains, labelled before scanning; (2) field survey of a sample of candidates;
+(3) an archaeologist as blind evaluator; (4) a head-to-head benchmark against the best kurgan method in the
 literature, if Hungarian LiDAR can be obtained; (5) small-mound positives and more Romanian positives.
 
 ## Acknowledgements
@@ -178,4 +221,5 @@ Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their 
 
 ---
 
-*Tools and experiments: AI coding agent, under the author's direction and verification.*
+*Tools and experiments: AI coding agent, under the author's direction and verification. The agent was also the second
+reader of the Dolj–Olt block (6.3) and the reader of the relief in 6.4.*
