@@ -1,78 +1,78 @@
 # tumulus-lidar-detector
 
-Detection of plain-field burial mounds (kurgans) in 0.5–1 m LiDAR. A small CNN (~23k parameters)
-learns dome shape from Danish mounds trained jointly with Romanian ones (cross-country morphology
-transfer). A matched filter proposes candidates; the CNN and a morphometric shape
-signature are fused noisy-OR into a single score; filters using shape and the CNN score then remove many
-mimics. Designed for mounds of ~20–40 m diameter.
-
-**[STUDY.md](STUDY.md)** — method, evaluation, cross-country transfer, limitations.
+Finds probable burial mounds (tumuli, kurgans) on the plains of south-west Romania, in airborne LiDAR at 0.5 m.
+Each place comes with its chance of being a mound, its height and width, a picture of the relief and its coordinates.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb)
-**Run it in your browser, no install**: press ▶, pick a place on the map (0.5 m coverage: Oltenia /
-south-west Romania) and scan. Or choose *Test yourself*: mark the mounds you see, then compare with the model.
+**Run it in your browser, on a computer or a phone, with nothing to install:** press ▶, tap the map and scan.
+*Test yourself* shows the relief first: mark the mounds you see, then compare.
 
-![The detection chain](assets/figs/fig1_pipeline.png)
+## How it works
 
-## Quick start
+![Search, measure, judge](assets/figs/fig1_how_it_works.png)
 
-```
-pip install -r requirements.txt
-python tools/tumul_scan.py 23.513 23.537 44.038 44.056 candidates.csv
-```
-
-Scans a lon/lat box (W E S N) and writes the ranked candidates inside it (lon, lat, fused score, per-signal
-columns). Tiles download on demand; missing tiles are reported, and no data stops with an error. The
-box above is in Dolj and does not need ANCPI's server. Thresholds and filters: environment
-variables in `tools/tumul_scan.py`.
-
-> ⚠ ANCPI no longer serves the LAKI III tiles (checked 23 December 2026). Scanning uses this project's copy,
-> [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles), to our knowledge the only one still
-> downloadable (Dolj, Gorj, Mehedinți, Caraș-Severin; © ANCPI, unmodified).
+- The network reads heights, not a shaded picture. It learned from Danish and Romanian mounds, and from many places that
+  are not mounds.
+- The measurements are weighed by a logistic regression, fitted on places already judged.
+- A place in Dolj, where most examples come from, is never judged by a model that has learned from its area.
 
 ## Results
 
-| Benchmark | Result |
-|---|---|
-| Official register (eISM), 41 tumuli not used to train the network | 37% recovered (50% with visible relief) |
-| Registered tumuli with clear relief (RAN) | 23/25; 8/10 of those new to the model |
-| Blind test, plain, 16 km² | 5/6 mounds, no other detections |
-| Blind review, hills (Gorj) | 12 of 40 detections are mounds |
-| Milostea barrow cemetery | 3/20 |
-| Catane, development area, 26 labels | 21/26 at the operating point |
-| Dolj county scan | 635 of 1,198 candidates mound-shaped on visual review; 93.5% >100 m from any registered site |
-| Foreign kurgans, Poland, 1 m | AUROC 0.71; 27% of catalogue kurgans |
+| Blind tests: mounds / something else / unsure | This detector | Version 1 | ADAF¹ |
+|---|---|---|---|
+| Plain, 1,000 km², first 100 places | **78 / 11 / 11** | 64 / 32 / 4 | 39 / 53 / 8 |
+| Mostly hills, 476 km², first 48 places | **12 / 22 / 14** | 7 / 37 / 4 | 1 / 43 / 4 |
 
-Details, caveats and negative results: [STUDY.md](STUDY.md).
+¹ Public detector trained on Irish and British sites (Čož et al. 2026), used as published, at 1 m resolution.
 
-## Verify with your own ground truth
+Only the best of these places are good enough to be listed as probable mounds: 91 on the plain (76 mounds, 9 something
+else, 6 unsure) and 5 in the hills (3 mounds, 2 unsure).
+
+| Known mounds listed as probable | This detector | Version 1 |
+|---|---|---|
+| Registered tumuli with a clear shape (RAN) | 24 of 25 | 23 of 25 |
+| Register of tumuli (eISM), those with LiDAR data | 16 of 41 | 15 of 41 |
+| Barrow cemetery at Milostea | 8 of 20 | 3 of 20 |
+
+“Mound” means read as a mound on the relief, not checked in the field. Mounds levelled by ploughing are not found, and
+most low, wide ones are missed. Method, tests and limits: **[STUDY.md](STUDY.md)**.
+
+## On your computer
 
 ```
-python tools/benchmark.py your_gt.csv combined_cnn.pt
+pip install -r requirements.txt
+python -m scanner
 ```
 
-Benchmarks the single-channel core (`combined_cnn.pt`) against your ground-truth CSV at real
-prevalence: AUPRC, recall, false positives. Tiles download on demand; missing tiles are reported.
+opens the scanner in your browser. Or, straight from the command line:
 
-## Repository layout
+```
+python -m scanner --at 44.0512,23.5220 --km 3
+python -m scanner --place "Catane, Dolj" --km 5
+python -m scanner --box 23.50 44.00 23.70 44.10
+```
 
-- `tools/tumul_scan.py` — production scanner (matched filter → CNN + shape signature → noisy-OR fusion → mimic filters)
-- `tools/scan_zone_v4.py` — the engine behind the Colab demo (same chain)
-- `tools/lib_tumul.py`, `tools/lib_channels.py` — shared library (footprint, channels)
-- `tools/benchmark.py` — benchmark of the single-channel core at real prevalence, user-supplied ground truth
-- `assets/` — fusion formula, mimic-filter models, morphometric fingerprint, demo map, figures
-- `multichannel_cnn.pt` (production chain), `combined_cnn.pt` (single-channel core) — trained weights
+The last form takes west, south, east and north, in degrees. The list (CSV, KML, GPX, GeoJSON) and a page with
+pictures are written to `~/mound-scans`. An interrupted scan continues from where it stopped, and ground without
+terrain data is reported. Terrain is downloaded as needed; `--tiles FOLDER` uses tiles already on your computer.
 
-## Data & credits
+## Data and credits
 
-- **DTM:** ANCPI, *LAKI II / LAKI III* national LiDAR (Romania). Test LiDAR: Environment Agency (UK), PDOK AHN (NL), GUGiK (PL).
-- **Training positives:** Denmark *Fund og Fortidsminder* (Rundhøj, registry-public) + Romanian register (RAN) and visually reviewed mounds.
+- **Terrain:** ANCPI, *LAKI III* national LiDAR (Romania). ANCPI no longer serves these tiles (checked 23 December
+  2026); the scanner uses this project's copy, [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles)
+  (Dolj, Gorj, Mehedinți, Caraș-Severin; © ANCPI, unmodified), to our knowledge the only one still downloadable.
+- **Examples of mounds:** Denmark, *Fund og Fortidsminder* (Rundhøj); Romania, mounds recognised on the relief.
 - Author: **Chiper-Leferman Andrei** (ObuObuHub).
 
 Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their guidance and advice.
 
+## Version 1
+
+The detector used until December 2026 stays available: [STUDY_v1.md](STUDY_v1.md), `tools/`, `combined_cnn.pt`,
+`multichannel_cnn.pt` and `assets/`.
+
 ## License
 
-- **Code** (`tools/`): **MIT**, see [LICENSE](LICENSE).
-- **Model weights, docs & figures:** **CC-BY-4.0** — free to use, share and adapt, including
-  commercially, with attribution to Chiper-Leferman Andrei.
+- **Code** (`scanner/`, `tools/`): **MIT**, see [LICENSE](LICENSE).
+- **Model weights, docs and figures:** **CC-BY-4.0** — free to use, share and adapt, including commercially, with
+  attribution to Chiper-Leferman Andrei.

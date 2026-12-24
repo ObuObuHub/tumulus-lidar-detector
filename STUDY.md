@@ -1,206 +1,197 @@
-# Detecting plain-field burial mounds in LiDAR via cross-country morphology transfer
+# Finding burial mounds in LiDAR on the plains of south-west Romania
 
 Andrei Chiper-Leferman
 
 ## Abstract
 
-We present a detector of burial mounds (kurgans) in LiDAR for the plains of Romania, where centuries
-of ploughing have flattened many mounds and official catalogues are incomplete. The central data idea
-is **morphology transfer**: the network learns dome shape from Danish mounds, while the
-counter-examples come from Romanian terrain. The core is a small CNN (~23,000 parameters), embedded in
-a chain that fuses visual recognition with morphometry and with curvature filters. It recovers 37% of
-41 register tumuli not used to train the network (50% of those with visible relief). In blind tests it found
-5 of 6 mounds on a plain, while in a hilly county 30% of its detections were mounds. It transfers
-only partially to foreign kurgans. Its role is prospection on 0.5 m LiDAR; confirmation remains field survey.
+We present a detector of burial mounds (kurgans, tumuli) in airborne LiDAR for the plains of south-west Romania,
+where centuries of ploughing have flattened many mounds and the registers are incomplete. A small neural network
+searches the ground for spots that rise from their surroundings the way a mound does; each spot is then measured, and
+a logistic regression fitted on places already judged weighs the measurements into one score. In a blind test on
+1,000 km² of plain drawn at random, 78 of its first 100 places were read as mounds and 11 as something else, against
+64 and 32 for version 1 and 39 and 53 for a public detector trained on Irish and British sites. In a second county,
+mostly hills, 12 of its first 48 places were read as mounds and 22 as something else. Mounds levelled by ploughing
+leave almost nothing in the terrain model and are not found. No place has been checked in the field: the detector is
+an aid to prospection.
 
 ## 1. Problem
 
-Kurgans are round mounds on open terrain. Ploughing has often brought them below 1 m in height at tens
-of meters in diameter, so the target includes scarified mounds, not only clear domes. Official
-catalogues are incomplete and poorly georeferenced, so they cannot serve as a precision reference.
-Automated mound detection in LiDAR already has a consistent literature — geomorphometry, marked point
-processes and convolutional networks (including on kurgans).
+Kurgans are round mounds on open ground. Ploughing has often brought them below 1 m in height at a width of tens of
+metres, so the target includes worn mounds, not only clear domes. The registers are incomplete and poorly located:
+they can tell how many known mounds are found, but not how many of the places found are mounds. For that, the places
+have to be read by someone who does not know where they come from.
 
-## 2. Data and cross-country transfer
+## 2. Method
 
-Visible Romanian positives are few. The solution: borrow the shape where mounds survive by the
-thousands, and take the negatives from the working terrain; both are trained jointly.
+![Figure 1. How it works.](assets/figs/fig1_how_it_works.png)
 
-- **Positives:** Danish mounds (*Fund og Fortidsminder*, Rundhøj, 0.4 m) plus Romanian mounds: 1,500 + 105 for the
-  production CNN, 21,564 + 146 for the single-channel core. The 105 are in Dolj (80) and Mehedinți (25):
-  8 are registered tumuli, 2 lie on other registered sites, and 95 are in none of the registers checked (RAN, eISM) and
-  were accepted on relief shape only.
-  The core also uses mounds from Arad and Timiș.
-- **Negatives:** mostly Romanian (plain, hills, villages, ploughland, dikes), plus mimics from the
-  model's own false positives: ~10,800 (production CNN), ~52,000 (core).
-- **Label noise:** about 165 of the production CNN's negatives lie within 40 m of mounds later accepted on review.
-  Retraining without them improved the network alone (10–11 of 12 unseen RAN mounds, against 5–7) but not the full
-  chain (22/25, against 23/25), so the released network was kept.
+**Figure 1.** The three steps on 3 × 3 km of the plain of Dolj. Left: the score of the search network, 16 m apart.
+Middle: height and width of one place. Right: the places kept, with their chance; the open sign marks a place worth a
+second look.
 
-Each source contributes both positives and negatives, so source identity cannot become a shortcut.
-The benefit of the Danish positives is not yet demonstrated (one ablation run, within run-to-run
-noise). Declared risk: the class imbalance is the biggest danger for Romanian specificity.
+**Ground.** The national terrain model (LAKI III, 0.5 m), averaged to cells of 2 m. The detector works with heights,
+not with shaded pictures: shading depends on where the light comes from and hides the true height.
 
-## 3. Model
+**Search.** The network (five strided convolutions, 190,161 parameters) looks at windows of 192 × 192 m, 16 m apart.
+It sees three layers: the height above the mean of the surroundings within 10, 20 and 30 m, cut at ±0.5, ±0.5 and
+±1 m. The score is the mean of three networks trained from different starting points. The best spots, at least 40 m
+apart, are moved to the top of the local relief and scored again, exactly centred, in eight orientations.
 
-A small CNN (~23k parameters), 128×128 px input windows covering 80 m of terrain at 2 m effective
-resolution (multidirectional hillshade, lit mainly from the south-east; the production CNN adds SLRM,
-slope, roughness):
+**Measurements.** 24 numbers for each place:
 
-```
-Conv2d(→16,3×3,s2)→ReLU → Conv2d(→32)→ReLU → Conv2d(→64)→ReLU → AdaptiveAvgPool → Linear(64→1)
-```
+- the score of the search network, and that of the small network of version 1, which looks at 80 × 80 m in four views;
+- agreement with the mean shape of known mounds, at three sizes, and distance from their mean profile;
+- the outline at half height: whether it closes, how symmetric and how regular it is;
+- curvature: whether the ground is domed in every direction and drops on all sides;
+- height, width at half height, and the ratio between them;
+- the ground around: slope, fine and coarse roughness, share of missing data.
 
-Small by design: a large network would memorize the source, not the shape. By construction, the
-positive class is dome symmetry, not prominence, so it also fires on scarified mounds.
+**Judge.** A logistic regression weighs them into one score, together with the squares of the search score and of the
+width; the share of missing data only decides what is left out. From 0.5 up, a place is listed as a probable mound; from
+−1 to 0.5, as worth a second look. The limit of 0.5 was set after the first blind test (section 4.1), so that on its
+1,000 km² as many places are listed as version 1 kept: 91.
 
-![Figure 1. The detection chain.](assets/figs/fig1_pipeline.png)
+**Chance.** A curve fitted on 316 places from the two blind tests (section 4.1) turns the score into a chance: the
+share of places with that score that were read as mounds. Unsure places count as not mounds.
 
-The production chain (Figure 1): a matched filter proposes candidates; two independent lines of
-evidence — the morphometric signature (Mahalanobis distance on shape descriptors) and the 4-channel
-CNN (hillshade, SLRM, slope, roughness) — are fused noisy-OR into one score with one threshold
-(a candidate passes if it *looks like* OR *has the geometry of* a mound; the fusion has AUROC 0.92
-in cross-validation on the fitting set, not blind); curvature and contour filters then cut the mimics.
-Candidates with more than 5% missing data within 100 m are dropped: gaps are filled before scanning,
-and the edge of a filled gap looks like a step.
+**Left out or set aside.** Places narrower than 16 m are left out: this loses 3 of 635 mounds accepted on review and
+removes 53 of 541 other places. So are places beside gaps in the data. Places on slopes steeper than 6° are listed
+last, without a chance, because the tests did not cover them. Two places closer than 80 m count as two mounds only if
+the ground between them drops by 20 cm.
 
-## 4. Detection on flattened mounds
+## 3. Training data
 
-![Figure 2. Three mounds, from erased to prominent.](assets/figs/fig2_flattened_mounds.png)
+| | Mounds | Not mounds |
+|---|---|---|
+| Search network | 1,500 Danish (*Fund og Fortidsminder*, Rundhøj), 219–236 Romanian | 736 Danish, about 11,090 Romanian |
+| Judge | 648 in Dolj | 878 in Dolj |
 
-**Figure 2.** Three mounds accepted on visual review (0.65 / 2.12 / 4.82 m): the diameter stays ~32 m
-while the height nearly vanishes, so the detector works on shape, not amplitude. In all figures the hillshade
-is the network's input, lit mainly from the south-east: a mound is dark on its north-west side.
+- The Romanian mounds of the network are in Dolj and Mehedinți; more than half are mounds that earlier networks missed
+  and the author recognised on the relief. The other places are fields, hills, villages, ploughland, dikes and false
+  finds of earlier versions.
+- The judge learned from 1,134 places judged by the author and 392 read blind by two readers who agreed.
+- Few of these mounds are in a register. They were accepted on their shape, not by excavation.
+- All examples, mounds or not, are turned, mirrored, shifted and scaled alike.
 
-## 5. Discriminating mimics
+**A place is not judged by a model that has learned from its area.** Dolj is divided into squares of 10 km, in five
+groups. Five versions of the networks and of the judge were trained, each without one group, and every place is judged
+by the version that has not seen its square. Two parts kept from version 1 are the exception: its small network,
+trained once on 105 Romanian mounds, 80 of them in Dolj, and the mean shape of known mounds.
 
-Mimics (natural undulations, spoil heaps, dikes, ploughland) match the mound both in shape and in
-setting. Two choices address them: the recognition + morphometry fusion (each catches what the other
-misses), and curvature as a filter after the network (Grad-CAM showed the network confuses linear
-banks with domes; curvature was noise inside the network, but signal as a filter).
+## 4. Tests
 
-Measured on 541 mimics and 635 visually reviewed mound candidates: no single signal dominates, but combined they give AUC 0.94 (0.85 on 292 held-out candidates); the strongest are contour
-linearity and circularity. The inspiration came from the ABCD criteria of dermatoscopy. Curvature as a
-fifth input channel helps in other work; here it was noise, so we use it as a filter, not as an input.
+### 4.1 Blind tests
 
-![Figure 3. Grad-CAM: attention on real mounds (top) vs false positives (bottom).](assets/figs/fig3_gradcam.png)
+The ground was drawn at random; the rules and the number of places to read were written down before the scan. The first
+places of all detectors were mixed with 40 places already judged by the author, and read on the relief by two readers
+(see the last line) who knew neither the detector nor the score. A place counts as a mound, or as something else, when
+both say so, and as unsure otherwise. Where the author had judged a place in an earlier review, his verdict was used.
+Places near training examples were left out (within 200 m in Dolj, 1 km in Mehedinți).
 
-## 6. Evaluation
+| | Mounds | Something else | Unsure |
+|---|---|---|---|
+| **Dolj, plain, 1,000 km², first 100 places** | | | |
+| This detector | **78** | **11** | 11 |
+| Version 1 | 64 | 32 | 4 |
+| ADAF¹ | 39 | 53 | 8 |
+| **Mehedinți, mostly hills, 476 km², first 48 places** | | | |
+| This detector | **12** | **22** | 14 |
+| Version 1 | 7 | 37 | 4 |
+| ADAF¹ | 1 | 43 | 4 |
 
-### 6.1 Official register
+¹ Barrow model of Čož et al. (2026), not retrained; run at 1 m per pixel, where it did better here than at its own 0.5 m.
 
-48 eISM tumuli (Dolj, Olt) in the 0.5 m coverage area; 7 have no LiDAR data at the registered point, leaving 41.
-None was used to train the network. 9 of the 15 recovered were in the filter-fitting set, but without the filters the
-result is the same. Detection within 50 m:
+- Against version 1, in Dolj: +14 mounds (95% CI +2 to +28), −21 other places (−38 to −6). In Mehedinți: +5 (0 to
+  +11) and −15 (−38 to +5), the same direction on too little ground to stand alone.
+- Among the places the scanner lists as probable (0.5 and above), in Dolj 76 of 91 are mounds and 9 something else; the 91
+  kept by version 1 have 63 and 24. In Mehedinți both list only 5 places, 3 mounds and 2 unsure: there the gain is only
+  further down the list, and both lists were continued below their limits to reach 48.
+- Version 1 was run as released, on blocks of 8 × 8 km. Its program adds up heights in single precision, which leaves
+  its relief wrong by 5 to 20 cm (rms) on blocks of that size, against 1 cm on 3 × 3 km. Part of the difference comes
+  from this fault.
+- In Dolj the author had already judged 53 of the first 100 places of this detector, 76 of version 1 and 32 of ADAF. On
+  the others alone, judged only by the two readers, the counts are 25 / 11 / 11, 5 / 15 / 4 and 9 / 51 / 8.
+- The readers recognised 16 of the 20 known mounds in the first test and 18 of 20 in the second. They agreed on 83% and
+  86% of the places.
+- This was the second attempt in Dolj. The first candidate, without the judge, was tested on another 1,000 km² and
+  did not pass its rules: 60 mounds and 33 other places, against 52 and 46 for version 1 and 44 and 48 for ADAF.
+- After the tests the scanner was simplified: the search network alone proposes places, without the candidates of
+  version 1. On the same 1,000 km² the released scanner finds 88 of the 91 places at or above 0.5 again; of its own
+  first 100, 76 are mounds, 12 something else, 10 unsure and 2 were not read. In Mehedinți it lists 7 places as
+  probable: 3 mounds, 3 unsure and 1 not read.
 
-| Subset | Recovered |
-|---|---|
-| All with LiDAR data | **15/41 = 37%** (95% CI 24–52%) |
-| Visible relief (SLRM peak ≥ 0.3 m with a dome-like shape) | 13/26 = 50% |
-| No visible relief | 2/15 = 13% |
+### 4.2 Known mounds
 
-On visual review, none of the 13 missed mounds with visible relief shows a recognisable dome: the
-automatic criterion overcounts, and the register states no positional precision. The register is
-incomplete (50 tumuli in Dolj), so it measures recall, not precision.
+Seen many times while the detector was built, so not blind. None was used to train the search network or the judge; the
+small network of version 1 had learned from 8 of the registered tumuli with a clear shape.
 
-### 6.2 Catane (development area)
+| Listed as probable mounds | This detector | Version 1 |
+|---|---|---|
+| Registered tumuli with a clear shape (RAN) | 24/25 | 23/25 |
+| Registered tumuli with a faint shape or none (RAN) | 3/23 | 2/23 |
+| Register of tumuli (eISM), those with LiDAR data | 16/41 | 15/41 |
+| Barrow cemetery at Milostea | 8/20 | 3/20 |
+| Plain, 16 km², mounds marked before the scan | 6/6 | 5/6 |
 
-Full scan at real prevalence, ~57 km². Not a blind test: 21 of the 26 labels were found by earlier
-model versions, and the model, thresholds and filters were tuned here. Four labels without LiDAR
-signature were excluded after the run (all among the misses).
+At Milostea, 7 more are listed as worth a second look. On the 16 km² neither version lists any other probable mound.
 
-| Labels | Model | AUPRC | recall @0.7 | FP @0.7 |
+### 4.3 What is found and what is missed
+
+158 mounds drawn on the Soviet 1:50,000 map, on 3,000 km² of Dolj, looked for among the first 500 places per
+1,000 km². Two thirds of this ground was also used while the detector was built.
+
+| Today | On the map | This detector | Version 1 | ADAF |
 |---|---|---|---|---|
-| All 26 | Production chain | 0.56 | 20/26 | 19 |
-| 22 kept | Production chain | 0.66 | 20/22 | 19 |
-| 22 kept | Single-channel core (trained on 13 of them) | 0.68 | 16/22 | 6 |
-| 22 kept | Single-channel core retrained without Catane (2 runs) | 0.16 · 0.28 | 17/22 · 5/22 | 275 · 13 |
+| 1 m or higher, up to 44 m wide | 68 | 54 | 46 | 48 |
+| 1 m or higher, wider | 39 | 15 | 11 | 8 |
+| 0.3–1 m, up to 44 m wide | 18 | 11 | 5 | 6 |
+| 0.3–1 m, wider | 23 | 1 | 0 | 0 |
+| No visible shape | 10 | 0 | 0 | 0 |
 
-Removing Catane from training cuts the core's AUPRC from 0.68 to 0.16–0.28. The table merges
-detections closer than 80 m; the scanner lists them separately and finds 21/26 labels (81%), plus 19
-detections outside the labels (Figure 4).
+Low, wide mounds rise about 23 cm above the fields beside them, and the fields themselves wave by 34 cm. Where no
+shape is left there is nothing to measure: at 22 such mounds the ground is 0 cm higher than the fields beside them
+(95% CI −3 to +2). Old maps show them; the terrain does not.
 
-![Figure 4. Catane labels at the operating point.](assets/figs/fig4_catane_benchmark.png)
+In the hills of Gorj, of 70 places listed by version 1 (13 mounds, 57 others), this detector keeps 4 mounds and 5
+others as probable. It gives fewer false finds there, but misses most mounds.
 
-**Figure 4.** Catane labels at the operating point: 21 detected (green), 1 missed (red), 4 excluded (grey).
+## 5. What did not help
 
-![Figure 4b. Grad-CAM on the excluded mounds and on the missed one.](assets/figs/fig4b_excluded_gradcam.png)
+- **More Danish mounds.** With 300, 750 and 1,500 of them the network finds 65, 63 and 66 of 108 known mounds at the
+  same number of false finds. Romanian mounds missed by earlier networks did help: 556 instead of 500 of the 635 mounds
+  accepted in Dolj, at the same number of false finds, in squares the network had not seen.
+- **Danish mounds worn by ploughing** (186 added): no gain.
+- **A layer for wide mounds** (height above the surroundings within 60 m): fewer mounds found, with or without wide
+  examples.
+- **Leaving out built-up areas**: in the first 100 places it removes 3 false finds and 1 mound.
+- **Shaded pictures.** In version 1 only the mounds were turned during training, not the other places, so light from an
+  unusual side came to mean “mound”. The search network sees heights, and all examples are turned alike.
 
-**Figure 4b.** Grad-CAM on the 4 excluded no-signature labels and on the one faint real mound missed,
-with the reason for each cut.
+## 6. Limits
 
-### 6.3 Blind tests
+- “Mound” here means read as a mound on the relief. No place was checked in the field or by an archaeologist, and a
+  mound-shaped rise is not always a burial mound: remains of farms and natural rises can look the same.
+- Tested on the plain and, briefly, in hills. In hills it lists few places as probable and misses most mounds; tops are
+  less clear there, and in Mehedinți moving the centre of a place by 1 to 17 m changed its score by up to 4 points.
+- Low and wide mounds are mostly missed, levelled ones always, and those narrower than 16 m are left out.
+- The chance holds for this region and this LiDAR. Other countries have not been tried with this version; version 1
+  transferred only in part ([STUDY_v1.md](STUDY_v1.md), section 7).
 
-| Test | Result |
-|---|---|
-| Dolj–Olt plain, 16 km², marked before the scan | 5/6 mounds (95% CI 44–97%), no other detections |
-| Mehedinți, 16 km², no certain mounds | no detections |
-| Gorj, hills, 40 detections reviewed without scores | 12 mounds = 30% (18–45%) |
+## 7. Next steps
 
-On the plain, two readers marked five of the mounds independently; the sixth, the one missed, was agreed on afterwards.
-One of the six was in the filter-fitting set. In Gorj, 4 of 40 candidates rejected near the threshold were also mounds.
-
-### 6.4 Tumuli of the national repertory (RAN)
-
-Of 52 registered tumuli, 25 show a clear mound: 23 detected (95% CI 75–98%). Of the 10 outside the training data and
-Catane, 8 were detected (49–94%; two of the 10 were in the filter-fitting set). Where the relief is faint or absent: 2/23.
-Four have no LiDAR data. One reader judged the relief before seeing the detector's output; no archaeologist has checked it.
-
-## 7. Generalization to foreign mounds
-
-The production CNN on foreign mounds (public LiDAR, OSM catalogues; AUROC with 95% CI, recall at 0.5):
-
-| Set | Morphology | Resolution | AUROC | recall |
-|---|---|---|---|---|
-| UK, Salisbury Plain | ditch-ring barrows | 1 m | 0.644 (0.55–0.74) | 10/60 = 17% |
-| NL, Veluwe/Drenthe | domes under forest | 0.5 m | 0.617 (0.51–0.72) | 8/59 = 14% |
-| PL, kurgans | domes on open fields | 1 m | 0.709 (0.61–0.81) | 16/60 = 27% |
-
-The full chain (with the filters) keeps only 6/55 Polish kurgans (11%), with 1/49 false alarms. Transfer is
-partial and the intervals overlap. Clear kurgans score like home mounds (0.89–0.99); where
-the relief is still visible (≥ 0.35 m), 14/32 Polish kurgans are recognized. Other morphologies require
-local data.
-
-![Figure 5. Polish kurgans: detected (green), missed with signature (red), no signature (grey).](assets/figs/fig5_pl_kurgans.png)
-
-**Figure 5.** Green = detected; red = missed despite a LiDAR signature (a real failure); grey = no
-signature (ploughed-out kurgan). CNN = recognition score; relief = the signature at the point.
-
-## 8. Limitations
-
-- Recall on the official register: 37% (50% with visible relief) — a prospection aid, not an inventory.
-- Borderline scores depend slightly on the size of the scanned area (1 of 30 mounds changed side between
-  1 km and 3 km squares).
-- The blind tests are small.
-- Misses most mounds at the Milostea barrow cemetery: 3 of 20 detected (15%, 5–36%).
-- Benefit of the Danish positives not yet demonstrated.
-- Very small mounds (<~15 m) are under-detected; precision collapses at ≥2–5 m resolution.
-- Near-perfect mimics remain false positives; topographic openness, spatial priors and multispectral
-  data do not separate them.
-- Class imbalance (Danish vs Romanian).
-- Filters calibrated for plains; they require recalibration for hills or another country.
-- Precision in the plains is not yet measured.
-
-## 9. Reproducibility and next steps
-
-Code in this repository. Test LiDAR: Environment Agency (UK), PDOK AHN (NL), GUGiK (PL). Next steps:
-(1) larger blind tests in the plains, labelled before scanning; (2) field survey of a sample of candidates;
-(3) an archaeologist as blind evaluator; (4) a head-to-head benchmark against the best kurgan method in the
-literature, if Hungarian LiDAR can be obtained; (5) small-mound positives and more Romanian positives.
+Field visits to a sample of places; an archaeologist as blind reader; examples from the hills; old maps for the
+levelled mounds. A new version needs new ground: the two blind tests are used up.
 
 ## Acknowledgements
 
 Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their guidance and advice.
 
-## 10. References
+## References
 
+- Čož, N., Corns, A., Curran, S., Kocev, D., Kokalj, Ž. (2026). Automatic detection of archaeological features from airborne laser scanning data using deep learning: Development and evaluation of the ADAF tool. *Journal of Archaeological Science: Reports* 71:105733. doi:10.1016/j.jasrep.2026.105733
 - Hesse, R. (2010). LiDAR-derived Local Relief Models – a new tool for archaeological prospection. *Archaeological Prospection* 17(2):67–72. doi:10.1002/arp.374
-- Mahalanobis, P.C. (1936). On the generalised distance in statistics. *Proceedings of the National Institute of Sciences of India* 2(1):49–55.
-- Nachbar, F., Stolz, W., Merkle, T., et al. (1994). The ABCD rule of dermatoscopy. High prospective value in the diagnosis of doubtful melanocytic skin lesions. *Journal of the American Academy of Dermatology* 30(4):551–559. doi:10.1016/S0190-9622(94)70061-3
 - Niculiță, M. (2020). Geomorphometric Methods for Burial Mound Recognition and Extraction from High-Resolution LiDAR DEMs. *Sensors* 20(4):1192. doi:10.3390/s20041192
-- Selvaraju, R.R., Cogswell, M., Das, A., et al. (2017). Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization. *Proc. IEEE International Conference on Computer Vision (ICCV)*:618–626.
-- Yang, H. (2025). Segmenting ancient cemeteries under forests using synthesized LiDAR-derived data and deep convolutional neural network. *npj Heritage Science*. doi:10.1038/s40494-025-01798-5
 
 ---
 
-*Tools and experiments: AI coding agent, under the author's direction and verification; also second reader in 6.3 and reader in 6.4.*
+*Tools and experiments: AI coding agent, under the author's direction and verification. The two blind readers in 4.1, the reader of the registered tumuli and of the old map in 4.2 and 4.3, and the second reader of the 16 km² were also AI agents.*
