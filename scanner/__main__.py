@@ -3,10 +3,12 @@
     python -m scanner                                   open the scanner in the browser
     python -m scanner --at 44.043,23.522 --km 3         scan a square around a point
     python -m scanner --place "Catane, Dolj" --km 5     scan a square around a village
+    python -m scanner --place "Catane, Dolj" --commune  scan the whole commune
     python -m scanner --box 23.50 44.00 23.70 44.10     scan a rectangle: west south east north, in degrees
+    python -m scanner --terrain my_terrain.tif          scan a terrain model of your own
 
-A scan writes the list (CSV, KML, GPX, GeoJSON) and a page with pictures to its folder. If it is interrupted, the same
-command continues from where it stopped.
+A scan writes the list (Excel, CSV, KML, GPX, GeoJSON), the terrain model (GeoTIFF) and a page with pictures to its folder.
+If it is interrupted, the same command continues from where it stopped.
 """
 import argparse
 import json
@@ -16,16 +18,21 @@ import time
 
 import numpy as np
 
-from . import app, export, job, pictures
+from . import app, export, job, own, pictures, record
 from .networks import Model
 from .tiles import Tiles
 
 
-def _box(a):
+def _asked(a):
+    """The rectangle to scan, the commune if only that is asked for, and the name of the folder."""
+    if a.box:
+        west, south, east, north = a.box
+        e, n = pictures.from_wgs.transform(np.linspace([west] * 9, [east] * 9, 9).ravel(), np.tile(np.linspace(south, north, 9), 9))
+        return (2 * round(min(e) / 2), 2 * round(min(n) / 2), 2 * round(max(e) / 2), 2 * round(max(n) / 2)), None, "_".join(f"{v:g}" for v in a.box)
     if a.at:
         lat, lon = (float(v) for v in a.at.replace(" ", "").split(","))
-        return job.box_around(lat, lon, a.km), f"{lat:.4f}_{lon:.4f}_{a.km:g}km"
-    if a.place:
+        name = f"{lat:.4f}_{lon:.4f}"
+    else:
         import urllib.parse
         import urllib.request
         url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ro&q=" + urllib.parse.quote(a.place)
@@ -34,11 +41,14 @@ def _box(a):
         if not found:
             sys.exit(f"No place called {a.place!r} was found in Romania.")
         print(found[0]["display_name"])
-        return job.box_around(float(found[0]["lat"]), float(found[0]["lon"]), a.km), "".join(c if c.isalnum() else "_" for c in a.place) + f"_{a.km:g}km"
-    west, south, east, north = a.box
-    e, n = pictures.from_wgs.transform(np.linspace([west] * 9, [east] * 9, 9).ravel(), np.tile(np.linspace(south, north, 9), 9))
-    grid = (2 * round(min(e) / 2), 2 * round(min(n) / 2), 2 * round(max(e) / 2), 2 * round(max(n) / 2))
-    return grid, "_".join(f"{v:g}" for v in a.box)
+        lat, lon, name = float(found[0]["lat"]), float(found[0]["lon"]), "".join(c if c.isalnum() else "_" for c in a.place)
+    if not a.commune:
+        return job.box_around(lat, lon, a.km), None, f"{name}_{a.km:g}km"
+    here = record.commune_at(*pictures.from_wgs.transform(lon, lat))
+    if not here:
+        sys.exit("That point is not in Romania.")
+    print(f"Commune: {here.title}")
+    return job.box_of(here), here, f"{name}_commune"
 
 
 def main():
@@ -47,6 +57,8 @@ def main():
     p.add_argument("--place", metavar="NAME")
     p.add_argument("--box", nargs=4, type=float, metavar=("W", "S", "E", "N"))
     p.add_argument("--km", type=float, default=3, help="side of the square (default 3)")
+    p.add_argument("--commune", action="store_true", help="the whole commune instead of a square")
+    p.add_argument("--terrain", nargs="+", metavar="FILE", help="your own terrain model: GeoTIFF or ASCII grid, in cells of 5 m or finer")
     p.add_argument("--out", help="folder for the result")
     p.add_argument("--tiles", action="append", default=[], metavar="FOLDER", help="folder with terrain tiles already on this computer")
     p.add_argument("--offline", action="store_true", help="never download")
@@ -58,16 +70,26 @@ def main():
     if a.labels:
         with open(a.labels, encoding="utf-8") as f:
             text = json.load(f)
-    if not (a.at or a.place or a.box):
+    if not (a.at or a.place or a.box or a.terrain):
         return app.serve(app.App(tiles, Model(), a.out or "~/mound-scans", text), a.port, not a.no_browser)
 
-    box, name = _box(a)
-    folder = os.path.expanduser(a.out or os.path.join("~/mound-scans", name))
+    mine = None
+    if a.terrain:
+        folder = os.path.expanduser(a.out or os.path.join("~/mound-scans", os.path.splitext(os.path.basename(a.terrain[0]))[0]))
+        try:
+            mine = {"id": "own", **own.cut(a.terrain, os.path.join(folder, "tiles"))}
+        except own.TerrainError as e:
+            sys.exit(str(e))
+        print(f"{mine['name']}: {mine['km2']:.0f} km2, {mine['system']}" + (" (assumed: the file does not name its coordinate system)" if mine["guessed"] else ""))
+        box, commune, tiles = mine["box"], None, Tiles([os.path.join(folder, "tiles")], download=False)
+    else:
+        box, commune, name = _asked(a)
+        folder = os.path.expanduser(a.out or os.path.join("~/mound-scans", name))
     try:
-        scan = job.Scan(box, folder, tiles, Model())
+        scan = job.Scan(box, folder, tiles, Model(), commune, mine["name"] if mine else commune.title if commune else a.place or "", mine)
     except ValueError as e:
         sys.exit(str(e))
-    print(f"{(box[2] - box[0]) * (box[3] - box[1]) / 1e6:.0f} km2 in {len(scan.pieces)} pieces, {len(scan.results)} already done")
+    print(f"{sum((e - w) * (n - s) for w, s, e, n in scan.pieces) / 1e6:.0f} km2 in {len(scan.pieces)} pieces, {len(scan.results)} already done")
     scan.start()
     while scan.thread.is_alive():
         try:
@@ -81,12 +103,18 @@ def main():
     print()
     if scan.state == "error":
         sys.exit(f"The scan stopped because of an error: {scan.error}")
+    if scan.sites is None:
+        try:
+            scan.ask_register()
+        except record.RegisterError as e:
+            print(f"The register of archaeological sites did not answer, so the list does not say which places are registered: {e}")
     places, ground = scan.places(), scan.ground()
-    for kind, write in export.FORMATS.items():
-        with open(os.path.join(folder, f"mounds.{kind}"), "w", encoding="utf-8") as f:
-            f.write(write(places))
+    for kind in export.FORMATS:
+        export.write(places, kind, os.path.join(folder, f"mounds.{kind}"))
+    if not mine:
+        scan.terrain(os.path.join(folder, "terrain.tif"))
     with open(os.path.join(folder, "mounds.html"), "w", encoding="utf-8") as f:
-        f.write(app.saved_page(scan, text))
+        f.write(app.saved_page(os.path.basename(folder), scan, text))
     n = {k: sum(q["kind"] == k for q in places) for k in job.ORDER}
     print(f"{n['probable']} probable mounds, {n['look']} worth a second look, {n['hillside']} on hillsides")
     if ground["nodata"] >= 0.05:

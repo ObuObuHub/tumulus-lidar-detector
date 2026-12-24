@@ -1,10 +1,12 @@
 """Terrain tiles: the national LiDAR model (LAKI III, 0.5 m), in 1 km squares.
 
 A tile is an ASCII grid inside `<north km>_<east km>.zip`, in Stereo 70 (EPSG:3844). It is read from the local
-folders when they have it; otherwise it is downloaded once from the project's public copy and kept.
+folders when they have it; otherwise it is downloaded once from the project's public copy and kept. Tiles of another
+terrain model may have cells of 0.25, 0.5, 1 or 2 m.
 """
 import collections
 import json
+import math
 import os
 import pickle
 import socket
@@ -21,6 +23,7 @@ import numpy as np
 
 MIRROR = "https://github.com/ObuObuHub/tumulus-lidar-tiles/releases/download"
 AGENT = {"User-Agent": "mound-scanner"}
+SIZES = (4000, 2000, 1000, 500)      # cells to a kilometre that can be read
 
 # one: mean height of each 1 m cell; two: of each 2 m cell (NaN where nothing was measured);
 # valid: how many of the four 0.5 m points of a 1 m cell were measured (None when all of them were)
@@ -32,7 +35,11 @@ class DownloadError(RuntimeError):
 
 
 def reduce(grid):
-    """0.5 m heights (2000 x 2000, NaN = not measured) -> Tile."""
+    """Heights of a square kilometre (NaN = not measured), in cells of 0.25-2 m -> Tile."""
+    if len(grid) >= 4000:
+        grid = _coarser(grid[:4000, :4000], 2)
+    if len(grid) < 2000:
+        return _enlarge(grid)
     grid = grid[:2000, :2000]
     ok = np.isfinite(grid)
     if ok.all():
@@ -40,39 +47,81 @@ def reduce(grid):
     if not ok.any():
         return Tile(np.full((1000, 1000), np.nan, np.float32), np.full((500, 500), np.nan, np.float32),
                     np.zeros((1000, 1000), np.uint8))
-    out = []
-    for k in (2, 4):
-        n = 2000 // k
-        count = ok.reshape(n, k, n, k).sum((1, 3))
-        total = np.where(ok, grid, 0).reshape(n, k, n, k).sum((1, 3))
-        out.append(np.where(count > 0, total / np.maximum(count, 1), np.nan).astype(np.float32))
-    return Tile(*out, ok.reshape(1000, 2, 1000, 2).sum((1, 3)).astype(np.uint8))
+    return Tile(_coarser(grid, 2), _coarser(grid, 4), ok.reshape(1000, 2, 1000, 2).sum((1, 3)).astype(np.uint8))
+
+
+def _coarser(grid, k):
+    """Mean of each k x k cells, over those that were measured."""
+    shape, ok = (grid.shape[0] // k, k, grid.shape[1] // k, k), np.isfinite(grid)
+    count = ok.reshape(shape).sum((1, 3))
+    total = np.where(ok, grid, 0).reshape(shape).sum((1, 3))
+    return np.where(count > 0, total / np.maximum(count, 1), np.nan).astype(np.float32)
+
+
+def _enlarge(grid):
+    """The same from cells of 1 or 2 m."""
+    if len(grid) == 1000:
+        one, two = np.array(grid, np.float32), _coarser(grid, 2)
+    else:                                        # 1 m cells between the 2 m ones: a quarter of the way to the neighbour
+        two = np.array(grid, np.float32)
+        z = np.pad(two, 1, mode="edge")
+        for _ in range(2):
+            near, far = np.repeat(z[1:-1], 2, 0), np.empty((2 * (len(z) - 2), z.shape[1]), np.float32)
+            far[::2], far[1::2] = z[:-2], z[2:]
+            z = np.where(np.isfinite(far), 0.75 * near + 0.25 * far, near).T
+        one = z.astype(np.float32)
+    ok = np.isfinite(one)
+    return Tile(one, two, None if ok.all() else 4 * ok.astype(np.uint8))
+
+
+def heights(path):
+    """Heights as they are in a .zip (ASCII grid) or a .npy array; NaN = not measured."""
+    if path.endswith(".npy"):
+        grid = np.load(path, mmap_mode="r")
+        cells = min(grid.shape)
+    else:
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n.lower().endswith(".asc")]
+            if not names:
+                raise ValueError(f"{path}: no .asc grid inside")
+            raw = z.read(names[0])
+        header, at = {}, 0
+        while True:                              # the header ends at the first line that starts with a number
+            end = raw.find(b"\n", at)
+            word = raw[at:end if end > 0 else None].split()
+            if len(word) != 2 or not word[0][:1].isalpha():
+                break
+            header[word[0].decode().lower()] = float(word[1].replace(b",", b"."))
+            at = end + 1
+        rows, cols = int(header["nrows"]), int(header["ncols"])
+        cells = round(1000 / header.get("cellsize", 0.5))
+        grid = np.fromstring(raw[at:].replace(b",", b"."), sep=" ", dtype=np.float32)
+        if grid.size < rows * cols or min(rows, cols) < cells:
+            raise ValueError(f"{path}: {grid.size} heights for a grid of {rows} x {cols}")
+        grid = grid[:rows * cols].reshape(rows, cols)
+        grid[grid == header.get("nodata_value", -9999)] = np.nan
+    for n in SIZES:
+        if n <= cells < n + 10:                  # some grids have one more row and column, shared with the neighbour
+            return grid[:n, :n]
+    raise ValueError(f"{path}: {cells} cells to a kilometre; the scanner reads cells of 0.25, 0.5, 1 or 2 m")
 
 
 def read(path):
-    """Tile from a .zip (ASCII grid) or from a .npy array of 0.5 m heights."""
-    if path.endswith(".npy"):
-        return reduce(np.asarray(np.load(path, mmap_mode="r")))
-    with zipfile.ZipFile(path) as z:
-        names = [n for n in z.namelist() if n.lower().endswith(".asc")]
-        if not names:
-            raise ValueError(f"{path}: no .asc grid inside")
-        raw = z.read(names[0])
-    header, at = {}, 0
-    while True:                                  # the header ends at the first line that starts with a number
-        end = raw.index(b"\n", at)
-        word = raw[at:end].split()
-        if len(word) != 2 or not word[0][:1].isalpha():
-            break
-        header[word[0].decode().lower()] = float(word[1].replace(b",", b"."))
-        at = end + 1
-    rows, cols = int(header["nrows"]), int(header["ncols"])
-    grid = np.fromstring(raw[at:].replace(b",", b"."), sep=" ", dtype=np.float32)
-    if grid.size < rows * cols or min(rows, cols) < 2000:
-        raise ValueError(f"{path}: {grid.size} heights for a grid of {rows} x {cols}")
-    grid = grid[:rows * cols].reshape(rows, cols)
-    grid[grid == header.get("nodata_value", -9999)] = np.nan
-    return reduce(grid)
+    return reduce(np.asarray(heights(path)))
+
+
+def around(path, squares):
+    """Parts of one tile in its own cells: for each (east, north, half), in m from the tile's south-west corner, the cells of
+    the square around that point which lie in this tile, as (cells to 1 km, first row, first column, heights, middle).
+    The middle is the point, or the corner of cells next to it."""
+    grid, out = heights(path), []
+    n = len(grid)
+    for east, north, half in squares:
+        top, left, size = (math.floor(v * n / 1000 + 0.5) for v in (1000 - north - half, east - half, 2 * half))
+        r0, r1, c0, c1 = max(0, top), min(n, top + size), max(0, left), min(n, left + size)
+        middle = (left + size / 2) * 1000 / n, 1000 - (top + size / 2) * 1000 / n
+        out.append((n, r0 - top, c0 - left, np.array(grid[r0:max(r0, r1), c0:max(c0, c1)], np.float32), middle))
+    return out
 
 
 def _fetch(url, path, tries=3):
@@ -194,32 +243,82 @@ class Tiles:
         return out, failed
 
 
+    def whole(self, n, e, cells):
+        """One tile in cells of 1000 / `cells` m; None when it is not here or cannot be read."""
+        path = self.local(n, e)
+        z = path and _or_none(heights, path)
+        if z is None:
+            return None
+        k = len(z) // cells
+        return _coarser(z, k) if k > 1 else np.repeat(np.repeat(z, cells // len(z), 0), cells // len(z), 1)
+
+    def fine(self, places, half):
+        """The terrain in its own cells, 0.5 m at the finest, of the square reaching `half` m to each side of each place
+        (whole metres), as (heights, cell in m, east and north of the middle); NaN where there are none. The tiles were
+        fetched before, by load()."""
+        wanted, parts, out = {}, [[] for _ in places], []
+        for i, (e, n) in enumerate(places):
+            for kn in range((n - half - 1) // 1000, (n + half) // 1000 + 1):
+                for ke in range((e - half - 1) // 1000, (e + half) // 1000 + 1):
+                    path = self.local(kn, ke)
+                    if path:
+                        wanted.setdefault(path, []).append((i, 1000 * ke, 1000 * kn))
+        jobs = [(path, [(places[i][0] - e, places[i][1] - n, half) for i, e, n in w]) for path, w in wanted.items()]
+        for (path, w), found in zip(wanted.items(), _share(jobs, self.workers, _parts_or_none)):
+            for (i, e, n), (cells, row, col, z, middle) in zip(w, found or ()):
+                parts[i].append((cells, row, col, z, (e + middle[0], n + middle[1])))
+        for place, found in zip(places, parts):
+            cells = min([2000, *(p[0] for p in found)])
+            whole, middle = np.full((2 * half * cells // 1000,) * 2, np.nan, np.float32), place
+            for own, row, col, z, at in found:
+                k = own // cells
+                if k == 1:
+                    middle = at
+                else:
+                    z = _coarser(z[:z.shape[0] // k * k, :z.shape[1] // k * k], k)
+                whole[row // k:row // k + z.shape[0], col // k:col // k + z.shape[1]] = z
+            out.append((whole, 1000 / cells, *middle))
+        return out
+
+
 def _read_all(paths, workers):
-    """Tiles of these files, in the same order; None for a damaged file. Reading the text grids keeps Python busy, so
-    many files are shared among separate processes."""
-    if len(paths) < 8 or workers < 2:
-        return [_read_or_none(p) for p in paths]
-    out = [None] * len(paths)
+    """Tiles of these files, in the same order; None for a damaged file."""
+    return [t and Tile(*t) for t in _share(paths, workers, _read_or_none)]
+
+
+def _share(jobs, workers, work):
+    """[work(job) for job in jobs]. Reading the text grids keeps Python busy, so many files are shared among separate
+    processes, which run this file."""
+    if len(jobs) < 8 or workers < 2:
+        return [work(j) for j in jobs]
+
+    def apart(part):
+        task = pickle.dumps((work.__name__, part))
+        return pickle.loads(subprocess.run([sys.executable, os.path.abspath(__file__)], input=task, stdout=subprocess.PIPE, check=True).stdout)
+
+    out = [None] * len(jobs)
     with ThreadPoolExecutor(workers) as threads:
-        for k, part in enumerate(threads.map(_read_apart, [paths[k::workers] for k in range(workers)])):
+        for k, part in enumerate(threads.map(apart, [jobs[k::workers] for k in range(workers)])):
             out[k::workers] = part
     return out
 
 
-def _read_apart(paths):
-    """Read files in another process, which runs this file."""
-    done = subprocess.run([sys.executable, os.path.abspath(__file__)], input=pickle.dumps(paths), stdout=subprocess.PIPE, check=True)
-    return [t and Tile(*t) for t in pickle.loads(done.stdout)]
-
-
-def _read_or_none(path):
+def _or_none(work, *what):
     try:
-        return read(path)
+        return work(*what)
     except (ValueError, KeyError, OSError, zipfile.BadZipFile) as e:
         print(f"unreadable tile: {e}", file=sys.stderr, flush=True)
         return None
 
 
+def _read_or_none(path):
+    return _or_none(lambda: tuple(read(path)))
+
+
+def _parts_or_none(job):
+    return _or_none(around, *job)
+
+
 if __name__ == "__main__":
-    tiles = [_read_or_none(p) for p in pickle.load(sys.stdin.buffer)]
-    pickle.dump([t and tuple(t) for t in tiles], sys.stdout.buffer, protocol=5)
+    name, part = pickle.load(sys.stdin.buffer)
+    pickle.dump([globals()[name](j) for j in part], sys.stdout.buffer, protocol=5)

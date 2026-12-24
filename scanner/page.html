@@ -10,668 +10,631 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
 <style>
 #app {
-  --ink: #1f282d; --soft: #56626a; --line: #d3d8d8; --paper: #fff; --relief: #e9ebea;
-  --mound: #8a1c6b; --wood: #2f7d4a; --water: #17688e; --alarm: #a32a12;
+  --ink: #1f282d; --soft: #56626a; --line: #d3d8d8; --edge: #98a3a8; --paper: #fff; --shade: #f4f6f5; --relief: #e9ebea;
+  --mound: #a63d22; --water: #17688e; --alarm: #a3123a;
   font: 16px/1.4 "Barlow Semi Condensed", "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
-  color: var(--ink); background: var(--paper);
-  display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto auto minmax(0, 1fr); height: 660px;
+  color: var(--ink); background: var(--paper); display: grid; grid-template-columns: minmax(0, 1fr) 390px; height: 660px;
 }
 #app.window { height: 100vh; height: 100dvh; }
 #app * { box-sizing: border-box; }
+#app p { margin: 0; text-wrap: pretty; }
 #app a { color: var(--water); }
+#app .alarm { color: var(--alarm); }
+#app [hidden] { display: none !important; }
 #app :focus-visible { outline: 3px solid var(--water); outline-offset: 2px; }
-#map { position: relative; grid-column: 1; grid-row: 1 / 4; background: var(--relief); font: inherit; z-index: 0; }
-#map.pick { cursor: crosshair; }
-#map.pick .leaflet-interactive:not(.leaflet-marker-icon) { cursor: crosshair; }
-#bar { padding: 14px 16px 12px; display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
-#bar .row { display: flex; gap: 8px; }
-#bar input, #bar select, #app button { font: inherit; color: inherit; height: 44px; border: 1px solid #98a3a8; border-radius: 4px; background: #fff; padding: 0 12px; }
-#bar input { flex: 1; min-width: 0; }
+#app button, #bar input, #bar select { font: inherit; color: inherit; height: 44px; border: 1px solid var(--edge); border-radius: 4px; background: #fff; padding: 0 12px; }
 #app button { cursor: pointer; font-weight: 500; white-space: nowrap; }
-#app button.main { background: var(--mound); border-color: var(--mound); color: #fff; font-weight: 600; flex: 1; }
+#app button.main { background: var(--mound); border-color: var(--mound); color: #fff; font-weight: 600; }
 #app button[disabled] { opacity: .45; cursor: default; }
-#app .modes { display: flex; }
-#app .modes button { flex: 1; height: 38px; border-radius: 0; }
-#app .modes button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
-#app .modes button:last-child { border-radius: 0 4px 4px 0; }
-#app .modes button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
-#say { padding: 12px 16px; border-bottom: 1px solid var(--line); }
-#say p { margin: 0; text-wrap: pretty; }
+
+/* the map, or in its place one mound opened large */
+#left { position: relative; z-index: 0; }
+#map { position: absolute; inset: 0; background: var(--relief); font: inherit; z-index: 0; }
+#map.pick, #map.pick .leaflet-interactive { cursor: crosshair; }
+#views { position: absolute; top: calc(10px + var(--top, 0px)); right: 10px; z-index: 2; display: flex; gap: 6px; }
+#app #views button { height: 34px; padding: 0 12px; border-radius: 17px; }
+#app #views button[aria-checked=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mk { overflow: visible; }
+.mk svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.mk span { position: absolute; left: 27px; top: 1px; white-space: nowrap; font: 600 16px/1.4 "Barlow Semi Condensed", system-ui, sans-serif; color: #5b1d0c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+.near .mk svg { display: none; }
+.near .mk span { left: calc(20px + var(--r, 12px)); }
+.leaflet-container .leaflet-control-attribution { font-size: 11px; }
+
+/* the panel */
+#panel { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
+#head, #bar, #trouble, #say { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+#head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#head b { display: block; font-size: 20px; line-height: 1.2; font-weight: 600; }
+#head span { color: var(--soft); }
+#app .acts { display: flex; gap: 8px; }
+#say .acts { margin-top: 10px; }
+#bar { display: grid; gap: 10px; }
+#bar div { display: flex; gap: 8px; }
+#bar input, #bar .main { flex: 1; min-width: 0; }
+#side { overflow-y: auto; overscroll-behavior: contain; }
+#say:empty { display: none; }
 #say p + p { margin-top: 6px; }
 #say .big { font-size: 20px; line-height: 1.25; font-weight: 600; }
-#say .alarm { color: var(--alarm); }
 #say .run { height: 6px; background: var(--relief); margin-top: 10px; }
 #say .run i { display: block; height: 100%; background: var(--mound); transition: width .5s linear; }
-#say .acts { display: flex; gap: 8px; margin-top: 10px; }
-#list { overflow-y: auto; overscroll-behavior: contain; }
-#list h2 { font: inherit; font-weight: 600; color: inherit; margin: 0; padding: 14px 16px 2px; }
-#list h2 + p { margin: 0; padding: 0 16px 6px; color: var(--soft); }
+#list h2 { font: inherit; font-weight: 600; font-size: 18px; color: inherit; margin: 0; padding: 14px 16px 6px; text-wrap: pretty; }
+#app .earlier { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: auto; min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 500; text-align: left; white-space: normal; }
+#app .earlier span { color: var(--soft); font-weight: 400; white-space: nowrap; }
 #list details { border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 104px; }
-#list summary { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 0 12px; padding: 10px 16px; cursor: pointer; list-style: none; align-items: center; }
+#list summary { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; padding: 10px 16px; cursor: pointer; list-style: none; align-items: center; }
 #list summary::-webkit-details-marker { display: none; }
 #list summary img { width: 84px; height: 84px; display: block; grid-row: 1 / 3; background: var(--relief); }
-#list details[open] summary img { visibility: hidden; height: 0; }
-#list details[open] summary { background: #f4f6f5; }
-#list .section { display: block; width: 100%; height: 50px; grid-column: 2; }
-#list .size { grid-column: 2 / 4; }
-#list .chance { font-weight: 600; font-size: 20px; text-align: right; line-height: 1.1; font-variant-numeric: tabular-nums; }
-#list .chance small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
-#list .more { padding: 0 16px 16px; background: #f4f6f5; }
-#list .view { position: relative; }
+#list summary svg { display: block; width: 100%; height: 50px; }
+#list summary i { font-style: normal; color: var(--water); margin-left: 6px; }
+/* an open place is drawn larger below, so its small pictures go */
+#list details[open] > summary { grid-template-columns: 1fr; background: var(--shade); padding-bottom: 4px; }
+#list details[open] > summary img, #list details[open] > summary svg { display: none; }
+#list .more { padding: 0 16px 16px; background: var(--shade); }
 #list .view img { width: 100%; display: block; }
-#list .view.solid img { aspect-ratio: 5 / 4; object-fit: cover; }
-#list .view > span { position: absolute; left: 10px; bottom: 8px; width: 22.73%; border: solid #fff; border-width: 0 2px 2px; color: #fff; text-align: center; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000; line-height: 1.1; padding-bottom: 2px; }
-#app .stage { position: absolute; inset: 0; display: flex; flex-direction: column; background: #f4f6f5; }
-#app .stage canvas { flex: 1; min-height: 0; width: 100%; cursor: grab; touch-action: pan-y; }
-#app .stage canvas:active { cursor: grabbing; }
-#app .stage > b { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 600; }
-#app .stage p { display: none; position: absolute; left: 48px; top: 8px; margin: 0; font-size: 20px; }
-#app .stage button { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; border: 0; }
-#app .stage button svg { display: block; margin: auto; }
-#app .stage .set { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#app .stage label { display: flex; align-items: center; gap: 8px; height: 44px; line-height: 1.2; cursor: pointer; }
-#app .stage label:first-child { flex: 1 0 100%; height: 38px; gap: 12px; }
-#app .stage small { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--soft); }
-#app .stage small i { width: 44px; height: 8px; background: linear-gradient(90deg, #edeeec, #aa468e); }
-#app .stage input { flex: none; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--mound); cursor: pointer; }
-#app .stage [type=range] { flex: 1; min-width: 0; height: 38px; }
-#app .stage [type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 22px; border-radius: 11px; background: #8d979d; }
-#app .stage [type=checkbox]::before { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
-#app .stage [type=checkbox]:checked { background: var(--mound); }
-#app .stage [type=checkbox]:checked::before { left: 17px; }
-#app .stage.whole { position: fixed; z-index: 2000; background: var(--paper); }
-#app .stage.whole button { right: auto; left: 0; }
-#app .stage.whole p { display: block; }
-#app .stage.whole canvas { touch-action: none; }
-#app .stage.whole .set { padding: 0 16px 8px; column-gap: 32px; }
-#app .stage.whole label:first-child { flex: 1 0 320px; height: 44px; }
-#list .cut { display: block; width: 100%; margin-top: 10px; }
-#list .cut text { font-size: 13px; fill: var(--soft); }
-#list .cut + p { margin: 2px 0 0; color: var(--soft); }
-#list .go { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; }
-#foot { padding: 14px 16px 20px; color: var(--soft); }
-#foot p { margin: 0 0 8px; }
-#foot .files { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink); }
-.mk { overflow: visible; }
-.mk span { position: absolute; left: 27px; top: 1px; font: 600 16px/1.4 "Barlow Semi Condensed", system-ui, sans-serif; color: #5f0d48; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
-.mk svg { position: absolute; left: 0; top: 0; overflow: visible; }
-.near .mk:not(.yours) svg { display: none; }
-.near .mk span { left: calc(16px + var(--r, 12px)); }
-.leaflet-container .leaflet-control-attribution { font-size: 11px; }
+#list .view.solid img { display: none; }
+#list dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 16px; margin: 12px 0 8px; }
+#list dt { color: var(--soft); }
+#list dd { margin: 0; font-variant-numeric: tabular-nums; }
+#app .copy { height: 24px; width: 28px; padding: 0; border: 0; background: none; vertical-align: -5px; color: var(--water); }
+#foot { padding: 14px 16px 20px; color: var(--soft); display: grid; gap: 8px; }
+
+/* one mound in 3D */
+#app .scene { position: relative; aspect-ratio: 5 / 4; overflow: hidden; }
+#app .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#app .scene canvas:active { cursor: grabbing; }
+#app .scene > b { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 600; }
+#app .scene > .side { font-size: 14px; font-weight: 400; color: var(--soft); }
+#app .scene .note { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); }
+#app .scene .times { position: absolute; left: 0; bottom: 0; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums; }
+#app .scene .tools { position: absolute; right: 0; top: 0; }
+#app .scene .tools button { width: 44px; padding: 0; }
+#app .scene .tools svg { display: block; margin: auto; }
+#side .scene .tools button { background: none; border: 0; }
+#side .scene .keep, #side .scene .times input, #side .scene .credit { display: none; }
+#app .scene .credit { position: absolute; right: 0; bottom: 0; font-size: 11px; padding: 0 5px; }
+#left .scene { position: absolute; inset: var(--top, 0) 0 var(--bottom, 0); aspect-ratio: auto; z-index: 1; background: var(--shade); }
+#left .scene canvas { touch-action: none; }
+#left .scene .tools { left: 10px; right: auto; top: 10px; display: flex; flex-direction: row-reverse; gap: 8px; }
+#left .scene .times { left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 16px; color: var(--ink); pointer-events: none; }
+#left .scene .times input { width: min(260px, 40%); margin: 0; accent-color: var(--mound); cursor: pointer; pointer-events: auto; }
+#app .profile svg { display: block; width: 100%; margin-top: 6px; }
+#app .profile text { font-size: 13px; fill: var(--soft); }
+
 @media (max-width: 760px) {
-  /* an open place fits under the map: its section is drawn larger below, so the small one goes */
-  #list .view.solid img { aspect-ratio: 4 / 3; }
-  #list details[open] summary { grid-template-columns: minmax(0, 1fr) auto; }
-  #list details[open] summary img, #list details[open] summary .section { display: none; }
-  #list details[open] .size { grid-area: 1 / 1; }
-  #list details[open] .chance { grid-area: 1 / 2; }
   #app { display: block; height: 680px; overflow-y: auto; }
-  #map { height: 300px; position: sticky; top: 0; z-index: 2; }
-  #list { overflow: visible; }
+  #left { height: 300px; position: sticky; top: 0; z-index: 2; }
+  #panel { display: block; border: 0; }
+  #side { overflow: visible; }
+  #side .scene { aspect-ratio: 4 / 3; }
+  #left .scene { position: fixed; }
   #app.window { height: auto; overflow: visible; }
-  #app.window #map { height: 50vh; height: 50dvh; }
+  #app.window #left { height: 50vh; height: 50dvh; }
 }
 @media (prefers-reduced-motion: reduce) { #say .run i { transition: none; } }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="map"></div>
-  <form id="bar">
-    <div class="modes" id="modes"></div>
-    <div class="row"><input id="place" type="search" enterkeyhint="search" autocomplete="off"><button type="submit" id="find"></button></div>
-    <div class="row"><select id="size"></select><button type="button" class="main" id="go"></button></div>
-  </form>
-  <div id="say" role="status"></div>
-  <div id="list"></div>
+  <div id="left"><div id="map"></div><div id="views" role="radiogroup" hidden></div></div>
+  <div id="panel">
+    <div id="head" hidden></div>
+    <form id="bar">
+      <div><input id="place" type="search" enterkeyhint="search" autocomplete="off"><button type="submit" id="find"></button></div>
+      <div><select id="size"></select><button type="button" class="main" id="go"></button></div>
+    </form>
+    <p id="trouble" class="alarm" role="alert" hidden></p>
+    <div id="say" role="status"></div>
+    <div id="side"><div id="list"></div></div>
+  </div>
 </div>
+<script type="application/json" id="setup">/*SETUP*/</script>
 <script>
 (function () {
 'use strict';
-const SETUP = /*SETUP*/{}/*END*/;
+/*GROUND*/
+const SETUP = JSON.parse(document.getElementById('setup').textContent), saved = SETUP.mode === 'file';
 const TEXT = Object.assign({
   locale: 'en-GB', title: 'Mound scanner',
-  modeFind: 'Find mounds', modeTest: 'Test yourself',
-  placeholder: 'Village or town', find: 'Search', square: '{k} × {k} km', scan: 'Scan', stop: 'Stop', resume: 'Continue',
-  start: 'Tap the map inside the green line or search for a village, then press Scan.', example: 'Show me an example',
-  startTest: 'After the scan you mark the mounds you see on the relief, then compare with the scanner.',
-  picked: 'Ready to scan {place}, {k} × {k} km.', here: 'this place',
-  searching: 'Searching for {q}…', notFound: 'No place called “{q}” was found in Romania. Try another spelling or tap the map.',
-  searchDown: 'The place search is not answering. Tap the map instead.',
+  placeholder: 'Village, town or coordinates', find: 'Search', extent: 'Size of the area', square: '{k} × {k} km', whole: 'Whole commune', wholeKm: 'whole commune, {a} km²', scan: 'Scan', stop: 'Stop', resume: 'Continue', fresh: 'New scan', download: 'Download',
+  start: 'Tap the map inside the green line or search for a village, then press Scan.', example: 'Show me an example', own: 'Scan my own terrain model', earlier: 'Earlier scans',
+  reading: 'Reading {name}', cutting: 'Preparing the terrain', guessed: 'The file does not name its coordinate system, so it was read as Stereo 70.', abroad: 'The scanner was made for the plains of Romania. In other countries it has missed most mounds.', rough: 'With cells of {cell} m more of the places found are not mounds, and heights can be 0.3 m off.', problems: {}, cover: '{a} km²',
+  picked: 'Ready to scan {place}: {size}, {time}.', here: 'this place', under: 'less than a minute', minutes: 'about {m} min', hours: 'about {h} hours',
+  faster: 'A graphics card makes it ten times faster: in the menu, Runtime, Change runtime type, T4 GPU.',
+  searching: 'Searching for {q}…', notFound: 'No place called “{q}” was found in Romania. Try another spelling or tap the map.', searchDown: 'The place search is not answering. Tap the map instead.',
   outside: 'There is no terrain data here. Choose a place inside the green line.',
-  terrain: 'Reading the terrain', search: 'Looking for mounds', measure: 'Measuring the places found',
-  minutes: 'about {m} min left', seconds: 'less than a minute left',
+  terrain: 'Reading the terrain', search: 'Looking for mounds', measure: 'Measuring the places found', left: '{time} left',
   probable1: '1 probable mound', probableN: '{n} probable mounds', look1: '1 place worth a second look', lookN: '{n} places worth a second look',
-  hill1: '1 place on a hillside', hillN: '{n} places on hillsides', and: ' and ', comma: ', ',
+  hill1: '1 place on a hillside, where the scanner was not tested', hillN: '{n} places on hillsides, where the scanner was not tested',
   none: 'No mounds found here.', nonePart: 'No mounds found in the part that was scanned.', nothing: 'Nothing was scanned: there is no terrain data here.',
-  soFar: 'Stopped. Found so far: {what}.', soFarNone: 'Stopped before anything was found.',
-  nodata: '{a} of {b} km² have no terrain data and were not scanned.', failed: '{a} of {b} km² could not be downloaded and were not scanned.', again: 'Try again',
-  lost: 'The scanner is not answering. If the notebook was disconnected, choose Runtime, then Run all.',
-  broke: 'The scan stopped because of an error: {e}',
-  headProbable: 'Probable mounds', headLook: 'Worth a second look',
-  headHill: 'On hillsides', noteHill: 'The scanner was tested only on flat ground, so these have no chance shown.',
-  chance: 'chance', size: '{h} m high, {w} m wide', cut: 'Topographic profile, west–east (filled) and south–north (line). Vertical exaggeration × {x}.',
-  turn: 'Terrain model in 3D', times: 'Vertical exaggeration × {x}', lines: 'Contour lines', step: 'interval {d} m', tint: 'Local relief', larger: 'Open large', smaller: 'Close',
-  maps: 'Open in Google Maps', route: 'Directions', copy: 'Copy coordinates', copied: 'Copied',
-  download: 'Download the list:', files: {csv: 'table (CSV)', kml: 'Google Earth (KML)', gpx: 'phone GPS (GPX)', html: 'this page (HTML)'},
-  meaning: 'The chance: of the places with the same score in Dolj, how many are mounds, drawn on old maps or recognised on the relief.',
-  proof: 'Shape is not proof: only a field visit confirms a mound. Please do not dig; report finds to the county heritage office.',
-  mark: 'Tap every mound you can see on the relief. Tap a mark again to remove it.', marked1: '1 place marked.', markedN: '{n} places marked.',
-  answer: 'Show the scanner’s answer', clear: 'Clear my marks',
-  verdict: 'Both of you: {b}. Only you: {y}. Only the scanner: {s}.', verdictNone: 'You and the scanner agree: no mounds here.',
-  verdictNote: 'Your marks are blue. Neither answer is the truth.',
-  layerMap: 'Map', layerSat: 'Satellite', layerRelief: 'Relief', layerCover: 'Terrain data', layerPlan: 'Old plan 1:20,000', layerSoviet: 'Old map 1:50,000', ground: 'Terrain: © ANCPI, LAKI III'
+  partly: 'Stopped before the whole area was scanned.', nodata: '{a} of {b} km² have no terrain data and were not scanned.', failed: '{a} of {b} km² could not be downloaded and were not scanned.', again: 'Try again',
+  lost: 'The scanner is not answering. If the notebook was disconnected, choose Runtime, then Run all.', broke: 'The scan stopped because of an error: {e}', undone: 'The file could not be made.',
+  views: {relief: 'Relief', sat: 'Satellite', old: 'Old map'}, size: '{h} m high, {w} m across', high: '{h} m high',
+  copy: 'Copy', copied: 'Copied', known: 'registered', site: 'Registered site', siteAway: '{d} m away', siteMark: 'mound marked on the map of the register', sitesDown: 'The register of archaeological sites is not answering.',
+  maps: 'Open in Google Maps', turn: 'The mound in 3D', times: 'vertical exaggeration × {x}', larger: 'Open large', smaller: 'Close', picture: 'Save as picture', noMap: 'This picture could not be loaded.', flat: 'This browser cannot draw the mound in 3D.',
+  winds: 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW', step: 'contour interval {d} m', soft: 'furrows softened', profile: 'profile: vertical exaggeration × {x}', lit: 'light from {d}',
+  legend: 'solid ring: probable mound · dashed ring: worth a second look or on a hillside',
+  terrainFile: 'Terrain model for QGIS (GeoTIFF)', about: 'How it works and how to cite it', proof: 'Shape is not proof: only a field visit confirms a mound.', ground: 'Terrain: © ANCPI, LAKI III', theirs: 'Terrain: {name}'
 }, SETUP.text || {});
+const HOME = 'https://github.com/ObuObuHub/tumulus-lidar-detector';
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const num = (v, d) => v.toLocaleString(TEXT.locale, {minimumFractionDigits: d, maximumFractionDigits: d});
 const count = (n, key) => n === 1 ? TEXT[key + '1'] : fill(TEXT[key + 'N'], {n: n + (TEXT.de && (n % 100 > 19 || n && n % 100 === 0) ? TEXT.de : '')});   // some languages say “20 of mounds”
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   for (const k in attrs || {}) k === 'on' ? Object.keys(attrs.on).forEach(n => e.addEventListener(n, attrs.on[n])) : e.setAttribute(k, attrs[k]);
   e.append(...kids.filter(k => k != null));
   return e;
 }
+const button = (text, act, attrs) => el('button', Object.assign({type: 'button', on: {click: act}}, attrs), text);
+const link = (text, act) => el('a', {href: '#', on: {click: e => { e.preventDefault(); act(e.currentTarget); }}}, text);
+const out = (text, href) => el('a', {target: '_blank', rel: 'noopener', href}, text);
+const alarm = text => el('p', {class: 'alarm'}, text);
+const trouble = text => { $('trouble').textContent = text; $('trouble').hidden = !text; };
 
 /* The same page works in a Colab notebook, on a computer's own small server and as a saved file. */
-async function call(name, args) {
+async function call(name, args = {}) {
+  let r;
   if (SETUP.mode === 'colab') {
-    const r = await google.colab.kernel.invokeFunction('scanner', [name, args || {}], {});
-    return r.data['application/json'];
+    r = await Promise.race([google.colab.kernel.invokeFunction('scanner', [name, args], {}), new Promise((_, no) => setTimeout(no, name === 'file' ? 300000 : 60000, new Error('no answer')))]);
+    r = r.data['application/json'];
+  } else {
+    r = await fetch('api/' + name, {method: 'POST', headers: {'X-Scanner': '1'}, body: JSON.stringify(args)});
+    if (!r.ok) throw new Error(r.status);
+    r = await r.json();
   }
-  const r = await fetch('api/' + name, {method: 'POST', headers: {'X-Scanner': '1'}, body: JSON.stringify(args || {})});
-  if (!r.ok) throw new Error(r.status);
-  return r.json();
+  trouble('');
+  return r;
 }
 
 function start() {
   if (typeof L === 'undefined') return setTimeout(start, 150);
-  const app = $('app'), saved = SETUP.mode === 'file';
+  const app = $('app');
   document.title = TEXT.title;
   if (SETUP.mode !== 'colab') { app.classList.add('window'); document.body.style.margin = 0; }
-
-  // ── map ──
-  const esri = (name, credit) => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/' + name + '/MapServer/tile/{z}/{y}/{x}', {attribution: credit, maxZoom: 19, maxNativeZoom: 18});
-  const topo = esri('World_Topo_Map', 'Map © Esri, HERE, Garmin, OpenStreetMap contributors'), sat = esri('World_Imagery', 'Images © Esri, Maxar');
-  const old = name => L.tileLayer('https://services.geo-spatial.org/geoserver/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=eharta:' + name + '&STYLE=&TILEMATRIXSET=EPSG:900913&TILEMATRIX=EPSG:900913:{z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg', {attribution: 'Old maps: geo-spatial.org (eHarta), CC BY-SA', maxZoom: 19, maxNativeZoom: 16});
-  const map = L.map('map', {layers: [topo], zoomControl: false, maxZoom: 19, zoomSnap: .25});
-  const relief = L.layerGroup([], {attribution: TEXT.ground}).addTo(map), holes = L.layerGroup().addTo(map);
-  const rings = L.layerGroup().addTo(map), marks = L.layerGroup().addTo(map), yours = L.layerGroup().addTo(map);
-  const cover = SETUP.coverage && L.geoJSON(SETUP.coverage, {interactive: false, style: {color: '#2f7d4a', weight: 2, fill: false}}).addTo(map);
-  L.control.layers({[TEXT.layerMap]: topo, [TEXT.layerSat]: sat, [TEXT.layerPlan]: old('mozaic_planuri_tragere_20k'), [TEXT.layerSoviet]: old('mozaic_soviet_50k')}, Object.assign({[TEXT.layerRelief]: relief}, cover ? {[TEXT.layerCover]: cover} : {})).addTo(map);
-  L.control.zoom({position: 'bottomright'}).addTo(map);
-  L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
-  map.attributionControl.setPrefix(false);
-  if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe($('map'));
   const wide = () => matchMedia('(min-width: 761px)').matches;
 
+  // ── map ──
+  const TILES = {
+    relief: {credit: TEXT.ground},
+    sat: {credit: 'Images © Esri, Maxar', deepest: 18, address: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`},
+    old: {credit: 'Plan 1:20,000, geo-spatial.org (eHarta), CC BY-SA', deepest: 16, address: (z, x, y) => `https://services.geo-spatial.org/geoserver/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=eharta:mozaic_planuri_tragere_20k&STYLE=&TILEMATRIXSET=EPSG:900913&TILEMATRIX=EPSG:900913:${z}&TILEROW=${y}&TILECOL=${x}&FORMAT=image/jpeg`}
+  };
+  const map = L.map('map', {zoomControl: false, maxZoom: 19, zoomSnap: .25});
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {attribution: 'Map © Esri, HERE, Garmin, OpenStreetMap contributors', maxZoom: 19, maxNativeZoom: 18}).addTo(map);
+  const layer = t => L.tileLayer(t.address('{z}', '{x}', '{y}'), {attribution: t.credit, maxZoom: 19, maxNativeZoom: t.deepest, zIndex: 2});
+  const ground = {relief: L.layerGroup([], {attribution: TEXT.ground}), sat: layer(TILES.sat), old: layer(TILES.old)};
+  const [done, holes, rings, marks] = [0, 0, 0, 0].map(() => L.layerGroup().addTo(map));
+  if (SETUP.coverage) L.geoJSON(SETUP.coverage, {interactive: false, style: {color: '#2f7d4a', weight: 2, fill: false}}).addTo(map);
+  L.control.zoom({position: 'bottomright', zoomInTitle: '', zoomOutTitle: ''}).addTo(map);
+  L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
+  map.attributionControl.setPrefix(false);
+  if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(() => map.invalidateSize())).observe($('map'));
+
+  // what the ground shows, on the map and on the mound opened in 3D
+  let view = 'relief', stage = null;
+  function wear(name) {
+    view = name;
+    Object.entries(ground).forEach(([k, l]) => k === name ? l.addTo(map) : l.remove());
+    [...$('views').children].forEach(b => b.setAttribute('aria-checked', b.dataset.name === name));
+    if (stage) stage.wear(name);
+  }
+  $('views').append(...Object.keys(ground).map(k => button(TEXT.views[k], () => { wear(k); if (k === 'relief') lay(); }, {role: 'radio', 'data-name': k})));
+
   // the sign for a mound on old topographic maps: a ring with rays
+  const colour = kind => kind === 'hillside' ? '#4a5a63' : '#a63d22';
   function sign(kind) {
     let rays = '';
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, c = Math.cos(a), s = Math.sin(a); rays += `M${12 + 6.5 * c} ${12 + 6.5 * s}L${12 + 11 * c} ${12 + 11 * s}`; }
-    const ink = kind === 'hillside' ? '#4a5a63' : kind === 'you' ? '#17688e' : '#8a1c6b', full = kind === 'probable' || kind === 'you';
-    const body = `<circle cx="12" cy="12" r="6" fill="${full ? ink : 'rgba(255,255,255,.55)'}"/><path d="${rays}"/>`;
-    return `<svg width="24" height="24" fill="none"><g stroke="#fff" stroke-width="5" opacity=".85">${body}</g><g stroke="${ink}" stroke-width="2">${body}</g></svg>`;
+    const body = `<circle cx="12" cy="12" r="6" fill="${kind === 'probable' ? colour(kind) : 'rgba(255,255,255,.55)'}"/><path d="${rays}"/>`;
+    return `<svg width="24" height="24" fill="none"><g stroke="#fff" stroke-width="5" opacity=".85">${body}</g><g stroke="${colour(kind)}" stroke-width="2">${body}</g></svg>`;
   }
-  const icon = (kind, label) => L.divIcon({className: kind === 'you' ? 'mk yours' : 'mk', iconSize: [24, 24], html: sign(kind) + (label ? `<span>${label}</span>` : '')});
 
-  // ── state ──
-  let mode = 'find', km = 3, centre = null, name = '', frame = null, scan = null, hidden = false, mine = [], busy = false, seen = '', pins = {};
+  // ── state: choosing the ground, running, looking through what was found ──
+  let state = 'choose', km = 3, centre = null, mine = null, name = '', frame = null, scan = null, turn = 0, rows = new Map(), pins = new Map();
+  const heads = {}, foot = el('div', {id: 'foot'});
+  const files = el('input', {type: 'file', multiple: '', accept: '.tif,.tiff,.asc,.prj,.img,.zip', hidden: '', on: {change: () => { const all = [...files.files]; files.value = ''; if (all.length) bring(all); }}});
+  const offer = el('p', {}, link(TEXT.own, () => files.click()), files);            // within reach for as long as the ground is being chosen
+  const say = (...kids) => $('say').replaceChildren(...kids.filter(Boolean), ...state === 'choose' ? [offer] : []);
+  const extent = s => s.km ? fill(TEXT.square, {k: num(s.km, 0)}) : fill(s.own ? TEXT.cover : TEXT.wholeKm, {a: num(s.km2, s.km2 < 10 ? 1 : 0)});
+  const lasting = m => m < 1 ? TEXT.under : m < 90 ? fill(TEXT.minutes, {m: Math.round(m)}) : fill(TEXT.hours, {h: num(m / 60, 0)});
+  const day = t => new Date(t * 1000).toLocaleDateString(TEXT.locale, {day: 'numeric', month: 'long', year: 'numeric'});
+  const reach = (box, deepest, animate = false) => map.fitBounds(box, {paddingTopLeft: [24, 56], paddingBottomRight: [24, 24], maxZoom: deepest, animate});
+  const whole = animate => reach(frame.getBounds(), 15.75, animate);      // the scanned area, clear of the views at the top
+  function draw(points) {
+    if (frame) frame.remove();
+    frame = points && L.polygon(points, {color: '#1f282d', weight: 2, dashArray: '6 5', fill: false, interactive: false}).addTo(map);
+  }
+  function phase(to) {
+    state = to;
+    $('bar').hidden = to !== 'choose'; $('head').hidden = $('views').hidden = to === 'choose'; $('go').disabled = !centre && !mine; $('size').hidden = !!mine;
+    $('map').classList.toggle('pick', to === 'choose');
+    if (to === 'choose') return;
+    $('head').replaceChildren(el('div', {}, el('b', {}, scan.name || TEXT.title), el('span', {}, extent(scan) + (saved ? ', ' + day(SETUP.when) : ''))), el('div', {class: 'acts'},
+      ...saved ? [] : to === 'running' ? [button(TEXT.stop, e => { e.target.disabled = true; call('stop', {id: scan.id}).catch(() => trouble(TEXT.lost)); })]
+        : [scan.places.length ? button(TEXT.download, e => pack(e.target), {class: 'main'}) : null, button(TEXT.fresh, choose)].filter(Boolean)));
+  }
+  function wipe() {
+    [ground.relief, done, holes, rings, marks].forEach(g => g.clearLayers());
+    if (stage) stage.leave();
+    scan = null; rows = new Map(); pins = new Map(); $('list').replaceChildren(); trouble('');
+  }
 
+  // ── choosing ──
+  async function choose() {
+    const near = scan && !scan.own && frame.getBounds();
+    wipe(); centre = mine = null; name = ''; $('place').value = ''; draw(null); Object.values(ground).forEach(l => l.remove()); phase('choose');
+    say(el('p', {}, TEXT.start), el('p', {}, link(TEXT.example, () => { centre = L.latLng(44.0512, 23.5220); name = ''; run(); })));
+    near ? reach(near, 12.5) : map.fitBounds(L.geoJSON(SETUP.coverage).getBounds());
+    const made = await call('earlier').catch(() => []);                             // the next step will say that nothing answers
+    if (state !== 'choose' || !made.length) return;
+    made.forEach(s => s.outline.forEach(r => L.polygon(r, {color: '#a63d22', weight: 1.5, fillOpacity: .06, interactive: false}).addTo(done)));
+    $('list').replaceChildren(el('h2', {}, TEXT.earlier), ...made.map(s => el('button', {type: 'button', class: 'earlier', on: {click: () => reopen(s.id)}},
+      s.name || TEXT.here, el('span', {}, (s.km || s.own ? extent(s) : TEXT.whole) + ', ' + day(s.when)))));
+  }
+  async function reopen(id) {
+    const own = ++turn, r = await call('reopen', {id}).catch(() => ({error: 'lost'}));
+    if (own !== turn) return;
+    r.error ? say(alarm(r.error === 'lost' ? TEXT.lost : r.error)) : begin(r);
+  }
   function square(ll, k) {
     const a = k * 500 / 111320, b = a / Math.cos(ll.lat * Math.PI / 180);
     return [[ll.lat - a, ll.lng - b], [ll.lat - a, ll.lng + b], [ll.lat + a, ll.lng + b], [ll.lat + a, ll.lng - b]];
   }
-  function drawFrame(points) {
-    if (frame) frame.remove();
-    frame = L.polygon(points, {color: '#1f282d', weight: 2, dashArray: '6 5', fill: false, interactive: false}).addTo(map);
+  async function pick(ll, label = '', fit = true) {
+    const own = ++turn;
+    centre = L.latLng(ll); mine = null; name = label;
+    if (km !== 'commune') { draw(square(centre, km)); if (fit) reach(frame.getBounds(), 13.5); }
+    phase('choose');
+    const r = await call('area', {lat: centre.lat, lon: centre.lng, km}).catch(() => ({error: 'lost'}));
+    if (own !== turn || state !== 'choose') return;
+    if (r.error) { if (r.error === 'outside') centre = null; phase('choose'); return say(alarm(r.error === 'outside' ? TEXT.outside : TEXT.lost)); }
+    if (km === 'commune') { draw(r.outline); reach(frame.getBounds(), 13.5); }
+    say(el('p', {}, fill(TEXT.picked, {place: km === 'commune' ? r.name : name || r.name || TEXT.here, size: extent({km: km === 'commune' ? null : km, km2: r.km2}), time: lasting(r.minutes)})),
+      SETUP.mode === 'colab' && SETUP.slow && r.minutes > 3 ? el('p', {}, TEXT.faster) : null);
   }
-  function wipe() {
-    [relief, holes, rings, marks, yours].forEach(g => g.clearLayers());
-    scan = null; mine = []; seen = ''; pins = {}; $('list').replaceChildren();
+  // a terrain model of the user's own: handed over in parts, cut into tiles, then scanned like any other ground
+  async function bring(files) {
+    const own = ++turn, key = Date.now().toString(36), all = files.reduce((n, f) => n + f.size, 0), names = files.length > 1 ? files[0].name + ' +' + (files.length - 1) : files[0].name;
+    centre = mine = null; $('place').value = ''; draw(null); phase('choose');
+    let sent = 0, part = 1 << 20, r;
+    const read = blob => new Promise((yes, no) => { const f = new FileReader(); f.onload = () => yes(f.result.split(',')[1]); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
+    try {
+      for (const f of files) for (let at = 0; at < f.size;) {
+        say(el('p', {}, fill(TEXT.reading, {name: names})), bar(sent / all));
+        const now = f.slice(at, at + part);
+        try { r = await call('bring', {key, name: f.name, at, data: await read(now)}); if (r.error) throw new Error(r.error); }
+        catch (e) { if (part <= 1 << 17) throw e; part >>= 1; continue; }                // some notebooks take only small parts
+        if (own !== turn) return;
+        at += now.size; sent += now.size;
+      }
+      do {
+        r = await call('cut', {key});
+        if (own !== turn) return;
+        if (r.wait) { say(el('p', {}, TEXT.cutting + '…'), bar(r.share)); await new Promise(go => setTimeout(go, 500)); }
+      } while (r.wait);
+    } catch (e) { console.error(e); return own === turn && say(alarm(TEXT.lost)); }
+    if (r.error) return say(alarm(TEXT.problems[r.problem] ? fill(TEXT.problems[r.problem], r.about) : r.error));
+    mine = r; draw(r.outline); reach(frame.getBounds(), 15); phase('choose');
+    say(el('p', {}, fill(TEXT.picked, {place: r.name, size: extent({own: true, km2: r.km2}), time: lasting(r.minutes)})), r.guessed ? el('p', {}, TEXT.guessed) : null, r.cell > 2.5 ? el('p', {}, fill(TEXT.rough, {cell: num(r.cell, 0)})) : null, r.romania ? null : el('p', {}, TEXT.abroad));
   }
-  function pick(ll, label, quiet) {
-    if (busy) return;
-    if (scan) wipe();
-    centre = L.latLng(ll); name = label || '';
-    drawFrame(square(centre, km));
-    if (!quiet) map.fitBounds(frame.getBounds(), {padding: [24, 24], maxZoom: 15, animate: false});
-    say([el('p', {}, fill(TEXT.picked, {place: name || TEXT.here, k: km})), mode === 'test' ? el('p', {}, TEXT.startTest) : null].filter(Boolean));
-    buttons();
+  // 44.0512, 23.5220 · 44°03.072' N 23°31.320' E · 44°03'04.3"N 23°31'19.2"E · Stereo 70 in either order
+  async function coordinates(q) {
+    if (!/^[\d\s.,;:°'"′″’”NnEeXxYy=-]+$/.test(q)) return null;
+    const n = (q.includes('.') ? q.match(/\d+(\.\d+)?/g) : q.match(/\d+(,\d+)?/g) || []).map(v => parseFloat(v.replace(',', '.')));
+    const [a, b] = n.length === 6 ? [n[0] + n[1] / 60 + n[2] / 3600, n[3] + n[4] / 60 + n[5] / 3600] : n.length === 4 ? [n[0] + n[1] / 60, n[2] + n[3] / 60] : n.length === 2 ? n : [];
+    if (a > 1e5 && b > 1e5) { const r = await call('locate', {east: a, north: b}); return [r.lat, r.lon]; }
+    return a > 43 && a < 49 && b > 20 && b < 30 ? [a, b] : b > 43 && b < 49 && a > 20 && a < 30 ? [b, a] : null;
   }
-  function say(kids) { $('say').replaceChildren(...kids); }
-  function welcome() {
-    say([el('p', {}, mode === 'test' ? TEXT.startTest : TEXT.start),
-      el('p', {}, el('a', {href: '#', on: {click: e => { e.preventDefault(); pick([44.0512, 23.5220]); run(); }}}, TEXT.example))]);
-  }
-  function buttons() {
-    if (saved) return;
-    const g = $('go');
-    g.textContent = busy ? TEXT.stop : scan && scan.progress.state === 'stopped' ? TEXT.resume : TEXT.scan;
-    g.disabled = !busy && !centre;
-    ['size', 'place', 'find'].forEach(i => { $(i).disabled = busy; });
-    [...$('modes').children].forEach(b => { b.disabled = busy; b.setAttribute('aria-pressed', b.dataset.mode === mode); });
-    $('map').classList.toggle('pick', !busy);
+  async function find(q) {
+    const own = ++turn;
+    say(el('p', {}, fill(TEXT.searching, {q})));
+    let at, label = '';
+    try {
+      at = await coordinates(q);
+      if (!at) {
+        const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ro&q=' + encodeURIComponent(q))).json();
+        if (r.length) { at = [+r[0].lat, +r[0].lon]; label = r[0].display_name.split(',')[0]; }
+      }
+    } catch (e) { console.error(e); at = 'down'; }
+    if (own !== turn || state !== 'choose') return;
+    at === 'down' ? say(alarm(TEXT.searchDown)) : at ? pick(at, label) : say(alarm(fill(TEXT.notFound, {q})));
   }
 
   // ── scanning ──
   async function run() {
-    if (busy) { call('stop', {id: scan.id}); $('go').disabled = true; return; }
-    const again = scan && scan.id, where = centre;
-    busy = true; hidden = mode === 'test';
-    if (!again) wipe();
-    buttons(); running({step: 'terrain', share: 0, left: null});
-    let r;
-    try { r = again ? await call('again', {id: again}) : await call('scan', {lat: where.lat, lon: where.lng, km}); }
-    catch (e) { return ended([el('p', {class: 'alarm'}, TEXT.lost)]); }
-    if (r.error) return ended([el('p', {class: 'alarm'}, r.error === 'outside' ? TEXT.outside : fill(TEXT.broke, {e: r.error}))]);
-    drawFrame(r.outline); map.fitBounds(frame.getBounds(), {padding: [24, 24], animate: false});
-    scan = Object.assign(scan || {places: [], ground: null}, {id: r.id, progress: {state: 'running'}});
-    follow(0);
+    const more = state === 'review';
+    turn++; $('go').disabled = true; progress({step: 'terrain', share: 0, left: null});
+    const r = await (more ? call('again', {id: scan.id}) : call('scan', mine ? {own: mine.id} : {lat: centre.lat, lon: centre.lng, km, name})).catch(() => ({error: 'lost'}));
+    if (!r.error) return more ? follow(scan) : begin(r);
+    if (!more) phase('choose');
+    say(alarm(r.error === 'lost' ? TEXT.lost : r.error === 'outside' ? TEXT.outside : fill(TEXT.broke, {e: r.error})));
   }
-  async function follow(misses) {
-    let r;
-    try { r = await call('look', {id: scan.id, seen}); }
-    catch (e) {
-      if (misses < 5) return setTimeout(follow, 1500, misses + 1);
-      return ended([el('p', {class: 'alarm'}, TEXT.lost)]);
+  function begin(r) {
+    wipe();
+    scan = Object.assign({places: [], ground: null, reliefs: [], news: '', asked: false, silent: false, photos: {}}, r);
+    dress(); draw(r.outline); whole(); wear('relief'); follow(scan);
+  }
+  // whose terrain it is, and whether there is an old map of it
+  function dress() {
+    TILES.relief.credit = ground.relief.options.attribution = scan.own ? fill(TEXT.theirs, {name: scan.name}) : TEXT.ground;
+    $('views').lastChild.hidden = !scan.romania;
+  }
+  async function follow(own, misses = 0) {
+    if (state !== 'running') phase('running');
+    const r = await call('look', {id: own.id, seen: own.news}).catch(() => ({error: 'lost'}));
+    if (own !== scan) return;
+    if (r.error) {
+      if (misses < 5) return setTimeout(follow, 1500, own, misses + 1);
+      phase('review'); return say(alarm(r.error === 'lost' ? TEXT.lost : fill(TEXT.broke, {e: r.error})));
     }
-    await take(r);
-    if (r.progress.state === 'running') { running(r.progress); return setTimeout(follow, 700, 0); }
-    busy = false; buttons(); result();
+    take(r);
+    if (r.progress.state !== 'running') return result();
+    progress(r.progress); setTimeout(follow, 700, own);
   }
-  async function take(r) {
+  const bar = share => el('div', {class: 'run'}, el('i', {style: `width:${100 * share}%`}));
+  function progress(p) {
+    say(el('p', {}, TEXT[p.step] + (p.left == null ? '…' : ', ' + fill(TEXT.left, {time: lasting(p.left / 60)}))), bar(p.share));
+    offer.remove();
+  }
+  function take(r) {
     scan.progress = r.progress;
     if (!r.news) return;
-    seen = r.news; scan.places = r.places; scan.ground = r.ground;
-    for (const [file, bounds, data] of r.reliefs) {
-      const url = data || (SETUP.mode === 'colab' ? (await call('relief', {id: scan.id, name: file})).data : `relief/${scan.id}/${file}.webp`);
-      L.imageOverlay(url, bounds, {className: 'relief', alt: ''}).addTo(relief);
-    }
+    const known = new Map(scan.places.map(p => [p.e + '_' + p.n, p]));      // a place already in the list keeps its row
+    scan.places = r.places.map(p => Object.assign(known.get(p.e + '_' + p.n) || {}, p));
+    scan.news = r.news; scan.ground = r.ground; scan.asked = r.asked; scan.reliefs.push(...r.reliefs);
     holes.clearLayers();
-    r.ground.missing.forEach(m => L.polygon(m.outline, {interactive: false, stroke: false, fillColor: m.state === 'failed' ? '#a32a12' : '#56626a', fillOpacity: .28}).addTo(holes));
-    if (!hidden) { pin(); list(); }
+    r.ground.missing.forEach(m => L.polygon(m.outline, {interactive: false, stroke: false, fillColor: m.state === 'failed' ? '#a3123a' : '#56626a', fillOpacity: .28}).addTo(holes));
+    lay(); pin(); list();
   }
-  function ended(kids) { busy = false; buttons(); say(kids); }
-  function running(p) {
-    const left = p.left == null ? '' : p.left < 60 ? TEXT.seconds : fill(TEXT.minutes, {m: Math.round(p.left / 60)});
-    say([el('p', {}, TEXT[p.step] + (left ? ', ' + left : '…')), el('div', {class: 'run'}, el('i', {style: `width:${100 * p.share}%`}))]);
+  // the pictures of the relief
+  function photo(own, [file, , data]) {
+    return own.photos[file] = own.photos[file] || (async () => data || (SETUP.mode === 'colab' ? (await call('relief', {id: own.id, name: file})).data : `relief/${own.id}/${file}.webp`))().catch(e => { delete own.photos[file]; throw e; });
+  }
+  function lay() {
+    const own = scan, shown = new Set(ground.relief.getLayers().map(o => o.options.file));
+    own.reliefs.filter(r => !shown.has(r[0])).forEach(async r => {
+      const over = L.imageOverlay('data:,', r[1], {alt: '', file: r[0]}).addTo(ground.relief);
+      try { over.setUrl(await photo(own, r)); } catch (e) { ground.relief.removeLayer(over); if (own === scan) trouble(TEXT.lost); }
+    });
   }
 
-  // ── results ──
-  const of = kind => scan.places.filter(p => p.kind === kind);
-  function summary() {
-    const parts = [['probable', 'probable'], ['look', 'look'], ['hillside', 'hill']].map(([k, t]) => of(k).length ? count(of(k).length, t) : '').filter(Boolean);
-    const text = parts.length > 1 ? parts.slice(0, -1).join(TEXT.comma) + TEXT.and + parts[parts.length - 1] : parts[0] || '';
-    return text && scan.progress.state !== 'stopped' ? text[0].toUpperCase() + text.slice(1) : text;
-  }
-  function warnings() {
-    const g = scan.ground, out = [];
-    if (!g || scan.progress.state !== 'done') return out;
-    if (g.nodata >= .05) out.push(el('p', {}, fill(TEXT.nodata, {a: num(g.nodata, 1), b: num(g.asked, 0)})));
-    if (g.failed > 0) out.push(el('p', {class: 'alarm'}, fill(TEXT.failed, {a: num(g.failed, 1), b: num(g.asked, 0)})),
-      saved ? null : el('div', {class: 'acts'}, el('button', {type: 'button', on: {click: run}}, TEXT.again)));
-    return out.filter(Boolean);
-  }
+  // ── what was found ──
   function result() {
-    const p = scan.progress, what = summary();
-    if (p.state === 'error') return say([el('p', {class: 'alarm'}, fill(TEXT.broke, {e: p.error}))]);
-    if (hidden) return test();
-    const g = scan.ground, whole = g && g.nodata + g.failed < .05;
-    const head = p.state === 'stopped' ? (what ? fill(TEXT.soFar, {what}) : TEXT.soFarNone) : what ? what + '.' : g && g.scanned < .02 ? TEXT.nothing : whole ? TEXT.none : TEXT.nonePart;
-    say([el('p', {class: 'big'}, head), ...warnings()]);
-    pin(); list();
+    phase('review');
+    const p = scan.progress, g = scan.ground, missed = [];
+    if (p.state === 'error') return say(alarm(fill(TEXT.broke, {e: p.error})), acts(TEXT.again));
+    if (p.state === 'stopped') missed.push(el('p', {}, TEXT.partly), saved ? null : acts(TEXT.resume));
+    else {
+      if (!scan.places.length) missed.push(el('p', {class: 'big'}, g.scanned < .02 ? TEXT.nothing : g.nodata + g.failed < .05 ? TEXT.none : TEXT.nonePart));
+      if (g.nodata >= .05) missed.push(el('p', {}, fill(TEXT.nodata, {a: num(g.nodata, 1), b: num(g.asked, 0)})));
+      if (g.failed > 0) missed.push(alarm(fill(TEXT.failed, {a: num(g.failed, 1), b: num(g.asked, 0)})), saved ? null : acts(TEXT.again));
+    }
+    if (scan.silent) missed.push(el('p', {}, TEXT.sitesDown + ' ', link(TEXT.again, () => { scan.silent = false; result(); })));
+    say(...missed); list();
+    if (!saved && !scan.asked && !scan.silent && scan.places.length) register(scan);
+  }
+  const acts = text => el('div', {class: 'acts'}, button(text, run));
+  // which places are registered already
+  async function register(own) {
+    const r = await call('register', {id: own.id}).catch(() => ({error: 'lost'}));
+    if (own !== scan || state !== 'review') return;
+    if (r.wait) return setTimeout(register, 700, own);
+    if (r.error) { own.silent = true; return result(); }
+    own.asked = true; own.places.forEach(p => { p.site = r.near[p.id]; }); list();
   }
   function pin() {
-    marks.clearLayers(); rings.clearLayers(); pins = {};
+    marks.clearLayers(); rings.clearLayers(); pins = new Map();
     const many = scan.places.length > 500;
     scan.places.forEach(p => {
-      const at = [p.lat, p.lon], m = many
-        ? L.circleMarker(at, {radius: 5, weight: 2, color: p.kind === 'hillside' ? '#4a5a63' : '#8a1c6b', fillOpacity: p.kind === 'probable' ? .9 : 0})
-        : L.marker(at, {icon: icon(p.kind, p.id), keyboard: false, zIndexOffset: 1000 - p.id});
-      m.on('click', () => { const d = $('p' + p.id); if (d) { if (d.open) show(d); d.open = true; } }).addTo(marks);
-      pins[p.id] = m;
-      const ring = {radius: p.width / 2 + 6, fill: false, interactive: false};
+      const at = [p.lat, p.lon], ring = {radius: (p.base || p.width) / 2, fill: false, interactive: false}, probable = p.kind === 'probable';
+      pins.set(p, (many ? L.circleMarker(at, {radius: 5, weight: 2, color: colour(p.kind), fillOpacity: probable ? .9 : 0})
+        : L.marker(at, {icon: L.divIcon({className: 'mk', iconSize: [24, 24], html: `${sign(p.kind)}<span>${p.id}</span>`}), keyboard: false, zIndexOffset: 1000 - p.id}))
+        .on('click', () => { const d = rows.get(p); if (d.open) show(d); d.open = true; }).addTo(marks));
       L.circle(at, Object.assign({color: '#fff', weight: 5, opacity: .7}, ring)).addTo(rings);
-      L.circle(at, Object.assign({color: p.kind === 'hillside' ? '#4a5a63' : '#8a1c6b', weight: 2, dashArray: p.kind === 'probable' ? null : '5 5'}, ring)).addTo(rings);
+      L.circle(at, Object.assign({color: colour(p.kind), weight: 2, dashArray: probable ? null : '5 5'}, ring)).addTo(rings);
     });
     near();
   }
-  // from close by, the sign gives way to a ring as wide as the place, so the relief under it can be seen
+  // from close by, the sign gives way to a ring around the foot of the mound, so the relief under it can be seen
   function near() {
     const close = map.getZoom() >= 16;
     $('map').classList.toggle('near', close);
     close ? rings.addTo(map) : rings.remove();
-    if (close && scan) scan.places.forEach(p => {
-      const icon = pins[p.id] && pins[p.id]._icon, metre = 256 * 2 ** map.getZoom() / (40075017 * Math.cos(p.lat * Math.PI / 180));
-      if (icon) icon.style.setProperty('--r', (p.width / 2 + 6) * metre + 'px');
-    });
+    if (close) pins.forEach((m, p) => { if (m._icon) m._icon.style.setProperty('--r', (p.base || p.width) / 2 * 256 * 2 ** map.getZoom() / (40075017 * Math.cos(p.lat * Math.PI / 180)) + 'px'); });
   }
   map.on('zoomend', near);
-  // brings a place to the top of the list; only the list moves, not the notebook around the page
-  function show(d) {
-    const box = wide() ? $('list') : app.classList.contains('window') ? document.scrollingElement : app;
-    const top = wide() ? box.getBoundingClientRect().top : $('map').getBoundingClientRect().bottom;
-    box.scrollBy({top: d.getBoundingClientRect().top - top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-  }
 
-  // ── the ground around a place, standing up: it turns with a finger or the mouse ──
-  let stage = null;
-  function makeStage() {
-    const canvas = el('canvas', {tabindex: 0, role: 'img', 'aria-label': TEXT.turn}), gl = canvas.getContext('webgl2');
-    if (!gl) throw new Error('no WebGL 2 here');
-    const HALF = 80, FAR = [-28, 38], rad = Math.PI / 180, program = gl.createProgram();
-    [[gl.VERTEX_SHADER, `#version 300 es
-      in vec3 at;       // metres to the east and north of the place, height
-      in vec3 lie;      // slope to the east and north, height above the ground around as a share of the place's height
-      in vec2 what;     // 0 ground, 1 upper and 2 lower edge of the sides; 1 where nothing was measured
-      uniform mat4 see; uniform float times, low;
-      out vec3 normal; out float height, up, side, gap;
-      void main() {
-        side = step(.5, what.x); gap = what.y; height = at.z; up = lie.z;
-        normal = mix(vec3(-lie.xy * times, 1.), vec3(lie.xy, 0.), side);
-        gl_Position = see * vec4(at.xy, what.x > 1.5 ? low : at.z * times, 1.);
-      }`], [gl.FRAGMENT_SHADER, `#version 300 es
-      precision highp float;
-      in vec3 normal; in float height, up, side, gap;
-      uniform vec3 light; uniform float every, lines, tint;
-      out vec4 ink;
-      void main() {
-        float v = height / every, line = 1. - smoothstep(.5, 1.5, abs(fract(v - .5) - .5) / fwidth(v));
-        vec3 ground = mix(vec3(.93, .935, .925), vec3(.62, .16, .49), .85 * tint * smoothstep(.08, 1., up));
-        ground = mix(ground, vec3(.55), .8 * gap) * (1. - .3 * line * lines);
-        float lit = max(dot(normalize(normal), light), 0.);
-        ink = vec4(side > .5 ? vec3(.7, .715, .705) * (.72 + .3 * lit) : ground * (.4 + 1.06 * lit), 1.);
-      }`]].forEach(([kind, text]) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); });
-    gl.linkProgram(program); gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
-    const spot = Object.fromEntries(['see', 'times', 'low', 'light', 'every', 'lines', 'tint'].map(k => [k, gl.getUniformLocation(program, k)]));
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-    [['at', 3, 0], ['lie', 3, 12], ['what', 2, 24]].forEach(([k, size, from]) => { const i = gl.getAttribLocation(program, k); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 32, from); });
-
-    const north = el('b', {}, 'N'), times = el('span'), step = el('small'), top = el('span'), title = el('p');
-    const slide = el('input', {type: 'range', min: 1, max: 20, value: 5, on: {input: () => { times.textContent = fill(TEXT.times, {x: slide.value}); draw(); }}});
-    const [curves, tint] = [0, 1].map(() => el('input', {type: 'checkbox', role: 'switch', checked: '', on: {change: () => draw()}}));
-    const icon = d => `<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
-    const larger = el('button', {type: 'button', on: {click: () => flip()}});
-    const box = el('div', {class: 'stage'}, canvas, north, title, larger,
-      el('div', {class: 'set'}, el('label', {}, times, slide), 
-        el('label', {}, curves, el('span', {}, TEXT.lines, step)), el('label', {}, tint, el('span', {}, TEXT.tint, el('small', {}, '0', el('i'), top)))));
-    let turn, tilt, zoom, count = 0, base = 0, lowest = 0, edge = 0, corners = [], home = null, shown = '', waiting = 0;
-    function whole(yes) {
-      box.classList.toggle('whole', yes);
-      larger.innerHTML = icon(yes ? 'M5 5l12 12M17 5L5 17' : 'M13 4h5v5M9 18H4v-5M18 4l-6 6M4 18l6-6');
-      larger.setAttribute('aria-label', yes ? TEXT.smaller : TEXT.larger);
-      (yes ? app : home).append(box);
-      if (!yes) { zoom = 1; box.style.inset = ''; } else if (SETUP.mode === 'colab') fit();
-      draw();
-    }
-    // a notebook may show only a part of this page: the large view keeps to that part
-    let next = 0;
-    function fit() {
-      clearTimeout(next);
-      new IntersectionObserver(([seen], eye) => {
-        eye.disconnect();
-        if (!box.classList.contains('whole')) return;
-        const r = seen.intersectionRect;
-        if (r.height > 160) box.style.inset = `${r.top}px 0 ${innerHeight - r.bottom}px`;
-        next = setTimeout(fit, 250);
-      }).observe(app);
-    }
-    function flip() { whole(!box.classList.contains('whole')); larger.focus({preventScroll: true}); }
-    function draw() { waiting = waiting || requestAnimationFrame(paint); }
-    function paint() {
-      waiting = 0;
-      const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2);
-      if (!w || !h || !count) return;
-      if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
-      const f = 1 / Math.tan(14 * rad), x = +slide.value;
-      const [ct, st, cp, sp] = [Math.cos(turn * rad), Math.sin(turn * rad), Math.sin(tilt * rad), Math.cos(tilt * rad)];
-      const X = [ct, -st, 0, 0], Y = [cp * st, cp * ct, sp, -sp * base * x], Z = [-sp * st, -sp * ct, cp, -cp * base * x];
-      const on = (R, c) => R[0] * c[0] + R[1] * c[1] + R[2] * c[2] + R[3];
-      // stand back until the whole block fits, whichever way it is turned, and keep it in the middle
-      let away = 400, middle = 0;
-      for (let i = 0; i < 6; i++) {
-        const seen = corners.map(([a, b, z, foot]) => { const c = [a, b, foot ? lowest * x - 9 : z * x], d = away - on(Z, c); return [Math.abs(on(X, c)) * f * h / w / d, on(Y, c) * f / d]; });
-        const top = Math.max(...seen.map(s => s[1])), foot = Math.min(...seen.map(s => s[1]));
-        middle = (top + foot) / 2; away *= Math.max(...seen.map(s => s[0]), (top - foot) / 2) / .93;
-      }
-      away /= zoom; middle /= zoom; Z[3] -= away;
-      const near = away * .2, far = away * 4;
-      const see = [0, 1, 2, 3].flatMap(j => [f * h / w * X[j], f * Y[j] + middle * Z[j], (far + near) / (near - far) * Z[j] + (j === 3 ? 2 * far * near / (near - far) : 0), -Z[j]]);
-      gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniformMatrix4fv(spot.see, false, see); gl.uniform1f(spot.times, x); gl.uniform1f(spot.low, lowest * x - 9); gl.uniform1f(spot.lines, +curves.checked); gl.uniform1f(spot.tint, +tint.checked);
-      gl.uniform3fv(spot.light, [.612 * (st - ct), .612 * (st + ct), .5]);      // the lamp stays at the viewer's upper left, so turning the ground changes its shadows
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
-      const p = [0, 1, 3].map(k => see[k + 4] * (HALF + 8) + see[k + 8] * edge * x + see[k + 12]);
-      north.style.left = (p[0] / p[2] + 1) * w / 2 + 'px'; north.style.top = (1 - p[1] / p[2]) * h / 2 + 'px';
-    }
-    function rise() {
-      const t0 = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, of = shown;
-      (function step(now) {
-        if (of !== shown || held.size) return;
-        const t = still ? 1 : Math.min(1, Math.max(0, (now - t0) / 1100)), k = t * t * (3 - 2 * t);
-        turn = FAR[0] * k; tilt = 90 + (FAR[1] - 90) * k; draw();
-        if (t < 1) requestAnimationFrame(step);
-      })(t0);
-    }
-    // one finger or the mouse turns, two fingers or the wheel come closer
-    const held = new Map(), spread = () => { const [a, b] = [...held.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const move = (a, b) => { turn += a; tilt = Math.max(5, Math.min(90, tilt + b)); draw(); }, closer = k => { zoom = Math.max(.7, Math.min(6, zoom * k)); draw(); };
-    canvas.addEventListener('pointerdown', e => { if (e.isPrimary) held.clear(); canvas.setPointerCapture(e.pointerId); held.set(e.pointerId, {x: e.clientX, y: e.clientY}); });
-    canvas.addEventListener('pointermove', e => {
-      const old = held.get(e.pointerId);
-      if (!old) return;
-      const before = held.size === 2 && spread();
-      held.set(e.pointerId, {x: e.clientX, y: e.clientY});
-      if (before) closer(spread() / before); else if (held.size === 1) move((e.clientX - old.x) * .4, (e.clientY - old.y) * .3);
+  // ── the list ──
+  function list() {
+    const all = [['probable', 'probable'], ['look', 'look'], ['hillside', 'hill']].flatMap(([kind, words]) => {
+      const found = scan.places.filter(p => p.kind === kind), h = heads[kind] = heads[kind] || el('h2');
+      if (found.length) h.textContent = count(found.length, words);
+      return found.length ? [h, ...found.map(row)] : [];
     });
-    ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, e => held.delete(e.pointerId)));
-    canvas.addEventListener('wheel', e => { if (e.ctrlKey || box.classList.contains('whole')) { e.preventDefault(); closer(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); } }, {passive: false});
-    canvas.addEventListener('keydown', e => { const k = {ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -4], ArrowDown: [0, 4]}[e.key]; if (k) { e.preventDefault(); move(...k); } });
-    window.addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('whole')) { e.stopImmediatePropagation(); flip(); } }, true);      // before the notebook takes the key
-    if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas);
-    canvas.addEventListener('webglcontextlost', () => { box.remove(); home.classList.remove('solid'); stage = null; });      // a phone may take the graphics back: the flat picture returns
-
-    function load(p, {n, z, gap}) {
-      // the ground around: the plane through the ring 45-70 m away
-      let sx = 0, sy = 0, xx = 0, sum = 0, m = 0;
-      const east = j => j + .5 - n / 2, up = i => n / 2 - i - .5;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-        const x = east(j), y = up(i), r = x * x + y * y, v = z[i * n + j];
-        if (r >= 2025 && r <= 4900) { sx += x * v; sy += y * v; xx += x * x; sum += v; m++; }
-      }
-      sx /= xx; sy /= xx; base = sum / m;
-      const all = [], put = (i, j, kind, ...lie) => all.push(east(j), up(i), z[i * n + j], ...lie, kind, gap[i * n + j]);
-      const tall = Math.max(.4, p.height), v = (i, j) => z[Math.max(0, Math.min(n - 1, i)) * n + Math.max(0, Math.min(n - 1, j))];
-      lowest = Infinity;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-        put(i, j, 0, (v(i, j + 1) - v(i, j - 1)) / 2, (v(i - 1, j) - v(i + 1, j)) / 2, (z[i * n + j] - base - sx * east(j) - sy * up(i)) / tall);
-        lowest = Math.min(lowest, z[i * n + j]);
-      }
-      const tri = [], last = n - 1;
-      for (let i = 0; i < last; i++) for (let j = 0; j < last; j++) { const a = i * n + j; tri.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
-      [[k => [0, k], 0, 1], [k => [last, k], 0, -1], [k => [k, 0], -1, 0], [k => [k, last], 1, 0]].forEach(([at, a, b]) => {
-        for (let k = 0; k < n; k++) {
-          const o = all.length / 8;
-          put(...at(k), 1, a, b, 0); put(...at(k), 2, a, b, 0);
-          if (k < last) tri.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
-        }
-      });
-      edge = z[n / 2]; count = tri.length;
-      corners = [[0, 0], [0, last], [last, 0], [last, last]].flatMap(([i, j]) => [false, true].map(foot => [east(j), up(i), z[i * n + j], foot]));
-      corners.push([0, 0, z[(n + 1) * n / 2], false], [0, HALF + 12, edge, false]);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tri), gl.STATIC_DRAW);
-      const every = p.height < .8 ? .1 : p.height < 2 ? .2 : .5;
-      gl.uniform1f(spot.every, every); step.textContent = fill(TEXT.step, {d: num(every, 1)}); top.textContent = num(tall, 1) + ' m';
-    }
-    return {show(p, ground, view) {
-      const name = p.e + '_' + p.n, again = name === shown;
-      home = view; shown = name;
-      title.replaceChildren(el('b', {}, p.id + '. '), fill(TEXT.size, {h: num(p.height, 1), w: p.width}));
-      if (!again) { zoom = 1; slide.value = 5; times.textContent = fill(TEXT.times, {x: 5}); load(p, ground); }
-      if (!again || !box.classList.contains('whole')) whole(false);
-      if (!again) rise();
-    }};
+    if (state === 'review') all.push(foot);
+    foot.replaceChildren(...[!saved && !scan.own && scan.ground && scan.ground.scanned >= .02 ? el('p', {}, link(TEXT.terrainFile, terrain)) : null, el('p', {}, out(TEXT.about, HOME)), el('p', {}, TEXT.proof)].filter(Boolean));
+    // only what is new or moved is touched, so an open place stays as it is while the scan goes on
+    let at = $('list').firstChild;
+    all.forEach(e => { if (e === at) at = at.nextSibling; else $('list').insertBefore(e, at); });
+    while (at) { const next = at.nextSibling; at.remove(); at = next; }
   }
-  const grounds = {};
-  async function stand(p, view) {
-    const name = p.e + '_' + p.n;
-    if (!window.DecompressionStream || saved && !p.block) return;
-    view.classList.add('solid');
-    try {
-      const b = p.block || grounds[name] || (grounds[name] = await call('block', {id: scan.id, e: p.e, n: p.n}));
-      if (!b || b.error) throw new Error(b ? b.error : 'no ground here yet');
-      const packed = Uint8Array.from(atob(b.data), c => c.charCodeAt(0));
-      const d = new Uint16Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-      const n = Math.sqrt(d.length), z = new Float32Array(d.length), gap = new Uint8Array(d.length);
-      for (let i = 0, v = 0; i < d.length; i++) { v = i % n ? v + d[i] & 65535 : d[i]; z[i] = (v & 32767) * b.step; gap[i] = v >> 15; }
-      stage = stage || makeStage();
-      if (view.isConnected && view.closest('details').open) stage.show(p, {n, z, gap}, view);
-    } catch (e) { delete grounds[name]; view.classList.remove('solid'); console.error(e); }      // the flat picture stays in its place
-  }
-
+  const measures = p => p.base ? fill(TEXT.size, {h: num(p.height, 1), w: p.base}) : fill(TEXT.high, {h: num(p.height, 1)});
   // a section drawing: all places at the same scale, so a tall mound looks tall and a ploughed one looks flat
-  const ACROSS = 148, UP = 8, WIDE = 200;
   function silhouette(p) {
-    const h = p.profile[0] || [], x = i => (i + .5) * WIDE / h.length, y = v => 42 - Math.max(-90, Math.min(520, v)) * UP / 100;
-    const ink = p.kind === 'hillside' ? '#4a5a63' : '#8a1c6b';
-    return `<svg class="section" viewBox="0 0 ${WIDE} 50" preserveAspectRatio="none" aria-hidden="true"><path fill="${ink}" fill-opacity="${p.kind === 'probable' ? .85 : .45}" d="M0 50L0 ${y(h[0] || 0)}${h.map((v, i) => `L${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')}L${WIDE} ${y(h[h.length - 1] || 0)}L${WIDE} 50Z"/></svg>`;
-  }
-  const TIMES = 8;
-  function section(p) {
-    const [we, sn] = p.profile;
-    if (!we) return '';
-    const W = 340, left = 34, px = (W - left) / ACROSS, top = Math.max(2, Math.ceil(Math.max(...we, ...sn) / 100)), low = Math.min(0, Math.min(...we, ...sn) / 100), H = (top - low) * px * TIMES + 26;
-    const x = i => left + (i * 2 + 1) * px, y = v => 6 + (top - v / 100) * px * TIMES, line = a => a.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
-    let g = '';
-    for (let m = 0; m <= top; m += top > 4 ? 2 : 1) g += `<path d="M${left} ${y(m * 100)}H${W}" stroke="#d3d8d8"/><text x="${left - 5}" y="${y(m * 100) + 4}" text-anchor="end">${m} m</text>`;
-    const b = left + 49 * px;
-    return `<svg class="cut" viewBox="0 0 ${W} ${H.toFixed(0)}">${g}<path fill="#8a1c6b" fill-opacity=".28" d="${line(we)}L${x(we.length - 1)} ${H - 18}L${x(0)} ${H - 18}Z"/><path fill="none" stroke="#1f282d" stroke-width="1.5" d="${line(sn)}"/><path d="M${b} ${H - 13}v5h${50 * px}v-5" fill="none" stroke="#56626a"/><text x="${b + 25 * px}" y="${H - 12}" text-anchor="middle">50 m</text></svg>`;
+    const h = p.profile[0] || [], y = v => 42 - Math.max(-90, Math.min(520, v)) * .08;
+    return `<svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><path fill="${colour(p.kind)}" fill-opacity="${p.kind === 'probable' ? .85 : .45}" d="M0 50L0 ${y(h[0] || 0)}${h.map((v, i) => `L${((i + .5) * 200 / h.length).toFixed(1)} ${y(v).toFixed(1)}`).join('')}L200 ${y(h[h.length - 1] || 0)}L200 50Z"/></svg>`;
   }
   function row(p) {
-    const at = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
-    const d = el('details', {id: 'p' + p.id, name: 'place', 'data-at': at});
-    const head = el('summary');
-    head.innerHTML = `<img alt="" loading="lazy" src="${p.picture}">${silhouette(p)}`;
-    const pct = el('div', {class: 'chance'}, p.chance == null ? '' : Math.round(100 * p.chance) + '%', p.chance == null ? null : el('small', {}, TEXT.chance));
-    head.append(pct, el('div', {class: 'size'}, el('b', {}, p.id + '. '), fill(TEXT.size, {h: num(p.height, 1), w: p.width})));
-    d.append(head);
-    d.addEventListener('toggle', () => {
-      if (!d.open || !d.isConnected) return;
-      document.querySelectorAll('#list details[open]').forEach(o => { if (o !== d) o.open = false; });
-      if (d.children.length === 1) {
-        const more = el('div', {class: 'more'});
-        more.innerHTML = `<div class="view"><img alt="" src="${p.picture}"><span>50 m</span></div>${section(p)}`;
-        const copy = el('a', {href: '#', on: {click: e => { e.preventDefault(); copyText(at, copy); }}}, TEXT.copy);
-        more.append(el('p', {}, fill(TEXT.cut, {x: TIMES})), el('p', {class: 'go'},
-          el('a', {target: '_blank', rel: 'noopener', href: 'https://www.google.com/maps/search/?api=1&query=' + at}, TEXT.maps),
-          el('a', {target: '_blank', rel: 'noopener', href: 'https://www.google.com/maps/dir/?api=1&destination=' + at}, TEXT.route), copy),
-          el('p', {class: 'go'}, p.lat.toFixed(6) + ', ' + p.lon.toFixed(6)));
-        d.append(more);
-      }
-      stand(p, d.querySelector('.view'));
-      map.setView([p.lat, p.lon], Math.max(map.getZoom(), 17), {animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
-      show(d);
-    });
+    let d = rows.get(p);
+    if (!d) {
+      const head = el('summary'), number = el('b'), known = el('i', {}, TEXT.known), facts = el('dl');
+      head.innerHTML = `<img alt="" loading="lazy" src="${p.picture}">${silhouette(p)}`;
+      head.append(el('div', {}, number, measures(p), ' ', known));
+      d = el('details', {name: 'place'}, head); rows.set(p, d);
+      d.refresh = () => {
+        number.textContent = p.id + '. '; known.hidden = !p.site || p.site.distance > 50;
+        const at = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5), put = (what, ...v) => [el('dt', {}, what), el('dd', {}, ...v)];
+        facts.replaceChildren(...put('WGS 84', at, copier(at)), ...scan.system ? put(scan.system, `${p.x} E, ${p.y} N`, copier(`${p.x}, ${p.y}`)) : [],
+          ...p.site ? put(TEXT.site, [p.site.name || TEXT.siteMark, p.site.code && 'RAN ' + p.site.code, p.site.distance && fill(TEXT.siteAway, {d: p.site.distance})].filter(Boolean).join(', ')) : []);
+      };
+      d.addEventListener('toggle', () => {
+        if (!d.isConnected) return;
+        if (!d.open) return setTimeout(() => { if (scan && ![...rows.values()].some(o => o.open)) { if (stage) stage.leave(); whole(!calm()); } });
+        rows.forEach(o => { if (o !== d) o.open = false; });
+        if (!d.view) {
+          d.view = el('div', {class: 'view'}, el('img', {alt: '', src: p.picture})); d.rest = el('div');
+          d.append(el('div', {class: 'more'}, d.view, d.rest, facts, out(TEXT.maps, `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`)));
+        }
+        stand(p, d); map.setView([p.lat, p.lon], Math.max(map.getZoom(), 17), {animate: !calm()}); show(d);
+      });
+    }
+    d.refresh();
     return d;
   }
-  async function copyText(t, link) {
-    try { await navigator.clipboard.writeText(t); }
-    catch (e) { const i = el('textarea', {}, t); document.body.append(i); i.select(); document.execCommand('copy'); i.remove(); }
-    link.textContent = TEXT.copied; setTimeout(() => { link.textContent = TEXT.copy; }, 1500);
+  // brings a place to the top of the list; only the list moves, not the notebook around the page
+  function show(d) {
+    const box = wide() ? $('side') : app.classList.contains('window') ? document.scrollingElement : app;
+    box.scrollBy({top: d.getBoundingClientRect().top - (wide() ? box.getBoundingClientRect().top : $('map').getBoundingClientRect().bottom), behavior: calm() ? 'auto' : 'smooth'});
   }
-  function list() {
-    const open = document.querySelector('#list details[open]'), out = [];
-    [['probable', TEXT.headProbable, ''], ['look', TEXT.headLook, ''], ['hillside', TEXT.headHill, TEXT.noteHill]].forEach(([k, head, note]) => {
-      if (of(k).length) out.push(el('h2', {}, head), note ? el('p', {}, note) : null, ...of(k).map(row));
-    });
-    if (scan.progress.state !== 'running') out.push(foot());
-    $('list').replaceChildren(...out.filter(Boolean));
-    // the same place stays open, though its number may change while the scan goes on
-    const again = open && document.querySelector(`#list details[data-at="${open.dataset.at}"]`);
-    if (again) again.open = true;
-  }
-  function foot() {
-    const f = el('div', {id: 'foot'});
-    if (scan.places.length && !saved) {
-      const row = el('p', {class: 'files'}, TEXT.download);
-      Object.keys(TEXT.files).forEach(k => row.append(el('a', {href: '#', on: {click: async e => {
-        e.preventDefault();
-        const r = await call('file', {id: scan.id, kind: k});
-        const a = el('a', {download: r.name, href: URL.createObjectURL(new Blob([r.text], {type: 'application/octet-stream'}))});
-        document.body.append(a); a.click(); a.remove();
-      }}}, TEXT.files[k])));
-      f.append(row);
-    }
-    if (scan.places.some(p => p.chance != null)) f.append(el('p', {}, TEXT.meaning));
-    f.append(el('p', {}, TEXT.proof));
-    return f;
+  function copier(text) {
+    const shape = d => { const s = el('span'); s.innerHTML = `<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`; return s; }, sheets = 'M7 7h9v9H7zM13 7V4H4v9h3';
+    const b = button('', async () => {
+      try { await navigator.clipboard.writeText(text); }
+      catch (e) { const i = el('textarea', {}, text); document.body.append(i); i.select(); document.execCommand('copy'); i.remove(); }
+      b.replaceChildren(shape('M4 10l4 5 8-10')); b.title = TEXT.copied; setTimeout(() => { b.replaceChildren(shape(sheets)); b.title = TEXT.copy; }, 1500);
+    }, {class: 'copy', title: TEXT.copy, 'aria-label': TEXT.copy});
+    b.append(shape(sheets));
+    return b;
   }
 
-  // ── test yourself: mark first, compare afterwards ──
-  const CLOSE = 25;   // m between a mark and a place of the scanner that count as the same
-  function test() {
-    marks.clearLayers(); $('list').replaceChildren();
-    const g = scan.ground;
-    if (g && g.scanned < .02) return say([el('p', {class: 'big'}, TEXT.nothing)]);
-    say([el('p', {}, TEXT.mark), el('p', {}, count(mine.length, 'marked')), ...warnings(), el('div', {class: 'acts'},
-      el('button', {type: 'button', class: 'main', on: {click: reveal}}, TEXT.answer),
-      el('button', {type: 'button', on: {click: () => { mine = []; mineDraw(); test(); }}}, TEXT.clear))]);
+  // ── a place in 3D ──
+  // a notebook may show only a part of this page: the large view and the buttons over it keep to that part
+  let eye = 0;
+  function large(yes) {
+    clearTimeout(eye);
+    if (!yes || SETUP.mode !== 'colab') return ['--top', '--bottom'].forEach(k => $('left').style.removeProperty(k));
+    new IntersectionObserver(([part], o) => {
+      o.disconnect();
+      if (!$('left').querySelector('.scene')) return;
+      const r = part.intersectionRect, box = wide() ? $('left').getBoundingClientRect() : {top: 0, bottom: innerHeight};
+      if (r.height > 160) { $('left').style.setProperty('--top', Math.max(0, r.top - box.top) + 'px'); $('left').style.setProperty('--bottom', Math.max(0, box.bottom - r.bottom) + 'px'); }
+      eye = setTimeout(large, 250, true);
+    }).observe(app);
   }
-  function mineDraw(hit) {
-    yours.clearLayers();
-    mine.forEach((m, i) => L.marker(m, {icon: icon('you', ''), interactive: hidden, zIndexOffset: 2000}).on('click', () => { if (hidden) { mine.splice(i, 1); mineDraw(); test(); } }).addTo(yours));
+  async function stand(p, d) {
+    if (saved && !p.block) return;
+    let block;
+    try {
+      block = p.block || await call('block', {id: scan.id, e: p.e, n: p.n});
+      if (!block || block.error) throw new Error(block ? block.error : 'no ground');
+      p.block = block;
+    } catch (e) { console.error(e); return trouble(TEXT.lost); }
+    if (!d.open || !d.isConnected) return;
+    try {
+      stage = stage || groundView({TEXT, fill, num, el, still: calm, tiles: TILES, seen: {
+        stand: $('left'), large, caption: p => [`${p.id}. ${[p.commune, p.county].filter(Boolean).join(', ')} · ${measures(p)}`, [`WGS 84 ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`, scan.system && `${scan.system} ${p.x} E, ${p.y} N`].filter(Boolean).join(' · ')],
+        keep: (picture, p) => give(picture, `mound_${p.id}_${slug(scan)}.png`), gone(home) { home.view.classList.remove('solid'); stage = null; }}});
+      d.view.classList.add('solid');
+      await stage.show(p, block, d.view, d.rest); stage.wear(view);
+    } catch (e) { console.error(e); d.view.classList.remove('solid'); d.rest.textContent = TEXT.flat; }      // the flat picture stays in its place
   }
-  function reveal() {
-    const model = of('probable'), pairs = [];
-    mine.forEach((m, i) => model.forEach((p, j) => { const d = map.distance(m, [p.lat, p.lon]); if (d <= CLOSE) pairs.push([d, i, j]); }));
-    pairs.sort((a, b) => a[0] - b[0]);
-    const u = new Set(), s = new Set();
-    pairs.forEach(([, i, j]) => { if (!u.has(i) && !s.has(j)) { u.add(i); s.add(j); } });
-    hidden = false; mineDraw(); pin(); list();
-    const text = mine.length || model.length ? fill(TEXT.verdict, {b: u.size, y: mine.length - u.size, s: model.length - s.size}) : TEXT.verdictNone;
-    say([el('p', {class: 'big'}, text), el('p', {}, TEXT.verdictNote), ...warnings()]);
+
+  // ── files ──
+  const slug = own => (own.name || 'scan').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_');
+  function give(content, name) {
+    const a = el('a', {download: name, href: URL.createObjectURL(content)});
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  async function busy(e, work) {                              // the button or link shows how far its work is
+    if (e.dataset.busy) return;
+    const text = e.textContent, plain = e.tagName === 'A' ? text + ' ' : '';
+    e.dataset.busy = 1; e.style.minWidth = e.offsetWidth + 'px';
+    try { await work(share => { e.textContent = plain + Math.min(100, Math.round(100 * share)) + '%'; }); }
+    catch (x) { console.error(x); trouble(x.message === 'no answer' || x instanceof TypeError ? TEXT.lost : TEXT.undone); }
+    e.textContent = text; delete e.dataset.busy;
+  }
+  // everything in one file: the picture of the whole area, the table, the points for maps and phones, and a page that opens anywhere
+  const pack = e => busy(e, async tell => {
+    const own = scan, files = [], kinds = ['xlsx', 'kml', 'gpx', 'html'];
+    tell(0); files.push(['overview.jpg', await overview(own)]);
+    for (const [i, kind] of kinds.entries()) files.push([`mounds.${kind}`, await inParts(own, kind, share => tell((i + 1 + share) / (kinds.length + 1)))]);
+    give(await zip(files), `mounds_${slug(own)}.zip`);
+  });
+  const terrain = e => busy(e, async tell => { const own = scan; tell(0); give(await inParts(own, 'tif', tell), `terrain_${slug(own)}.tif`); });
+  async function inParts(own, kind, tell) {                   // a notebook passes only a few MB at a time
+    const parts = [];
+    for (let at = 0, size = 1; at < size;) {
+      const r = await call('file', {id: own.id, kind, start: at});
+      if (r.error) throw new Error(r.error);
+      parts.push(Uint8Array.from(atob(r.data), c => c.charCodeAt(0))); at = r.next; size = r.size; tell(Math.min(1, at / size));
+    }
+    return new Blob(parts, {type: 'application/octet-stream'});
+  }
+  async function zip(files) {                                 // put together, not packed again
+    const table = Int32Array.from({length: 256}, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n; });
+    const bytes = (...fields) => { const v = new DataView(new ArrayBuffer(fields.reduce((n, [size]) => n + size, 0))); let at = 0; fields.forEach(([size, x]) => { size === 2 ? v.setUint16(at, x, true) : v.setUint32(at, x, true); at += size; }); return new Uint8Array(v.buffer); };
+    const t = new Date(), clock = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, date = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(), body = [], list = [];
+    let at = 0, long = 0;
+    for (const [name, content] of files) {
+      const n = new TextEncoder().encode(name), d = new Uint8Array(await content.arrayBuffer());
+      let c = -1;
+      for (let i = 0; i < d.length; i++) c = table[(c ^ d[i]) & 255] ^ c >>> 8;
+      const same = [[2, 20], [2, 0x800], [2, 0], [2, clock], [2, date], [4, ~c >>> 0], [4, d.length], [4, d.length], [2, n.length], [2, 0]];
+      body.push(bytes([4, 0x04034b50], ...same), n, d); list.push(bytes([4, 0x02014b50], [2, 20], ...same, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]), n);
+      at += 30 + n.length + d.length; long += 46 + n.length;
+    }
+    return new Blob([...body, ...list, bytes([4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, long], [4, at], [2, 0])], {type: 'application/zip'});
+  }
+  // one picture of everything: the whole area with its places, then each place by itself
+  async function overview(own) {
+    const P = L.CRS.EPSG3857, box = L.latLngBounds(own.outline.flat()), a = P.project(box.getSouthWest()), b = P.project(box.getNorthEast()), places = own.places;
+    const W = 3000, GAP = 40, side = W - 2 * GAP, k = side / (b.x - a.x), tall = Math.round((b.y - a.y) * k), metre = k / Math.cos(box.getCenter().lat * Math.PI / 180);
+    const ROW = 8, cell = (W - (ROW + 1) * GAP) / ROW, high = cell + 170, top = 170, below = top + tall + 110, H = Math.round(below + Math.ceil(places.length / ROW) * high + 70);
+    const s = Math.min(1, Math.sqrt((matchMedia('(pointer: coarse)').matches ? 16e6 : 64e6) / W / H), 16000 / H), page = el('canvas', {width: Math.round(W * s), height: Math.round(H * s)}), x = page.getContext('2d');
+    const face = getComputedStyle(app).fontFamily, type = (size, bold) => { x.font = `${bold ? 600 : 400} ${size}px ${face}`; }, spot = (lat, lon) => { const q = P.project(L.latLng(lat, lon)); return [(q.x - a.x) * k, (b.y - q.y) * k]; };
+    const load = url => new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = () => no(new Error('a picture could not be read')); i.src = url; });
+    const write = (text, at, y, size, ink = '#1f282d', bold = false) => { type(size, bold); x.fillStyle = ink; x.fillText(text, at, y); return at + x.measureText(text).width; };
+    x.scale(s, s); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    write([extent(own), day(Date.now() / 1000)].join(', '), write(own.name || TEXT.title, GAP, 108, 72, '#1f282d', true) + 40, 108, 44, '#56626a');
+    x.save(); x.translate(GAP, top); x.beginPath(); x.rect(0, 0, side, tall); x.clip(); x.fillStyle = '#e9ebea'; x.fillRect(0, 0, side, tall);
+    for (const r of own.reliefs) { const picture = await load(await photo(own, r)), [w, n] = spot(r[1][1][0], r[1][0][1]), [e, z] = spot(r[1][0][0], r[1][1][1]); x.drawImage(picture, w, n, e - w, z - n); }
+    own.outline.forEach(r => { x.beginPath(); r.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](...spot(...q))); x.closePath(); x.setLineDash([14, 11]); x.strokeStyle = '#1f282d'; x.lineWidth = 3; x.stroke(); x.setLineDash([]); });
+    type(46, true); x.lineJoin = 'round';
+    places.forEach(p => {
+      const [u, v] = spot(p.lat, p.lon), r = Math.max(17, (p.base || p.width) / 2 * metre + 4);
+      [['#fff', 10, []], [colour(p.kind), 5, p.kind === 'probable' ? [] : [10, 7]]].forEach(([ink, wide, dash]) => { x.beginPath(); x.arc(u, v, r, 0, 7); x.setLineDash(dash); x.strokeStyle = ink; x.lineWidth = wide; x.stroke(); });
+      x.setLineDash([]); x.strokeStyle = '#fff'; x.lineWidth = 10; x.strokeText(p.id, u + r + 9, v + 16); x.fillStyle = '#5b1d0c'; x.fillText(p.id, u + r + 9, v + 16);
+    });
+    x.restore();
+    const ruler = [100, 200, 500, 1000, 2000, 5000].filter(m => m * metre < side / 4).pop() || 100;
+    x.strokeStyle = '#1f282d'; x.lineWidth = 3; x.beginPath(); x.moveTo(GAP, top + tall + 18); x.lineTo(GAP, top + tall + 32); x.lineTo(GAP + ruler * metre, top + tall + 32); x.lineTo(GAP + ruler * metre, top + tall + 18); x.stroke();
+    write(TEXT.legend, write(ruler < 1000 ? ruler + ' m' : ruler / 1000 + ' km', GAP + ruler * metre + 16, top + tall + 42, 34) + 50, top + tall + 42, 34, '#56626a');
+    for (const [i, p] of places.entries()) {
+      const left = GAP + i % ROW * (cell + GAP), y = below + Math.floor(i / ROW) * high, h = p.profile[0] || [], base = y + cell + 58;
+      x.drawImage(await load(p.picture), left, y, cell, cell);
+      x.beginPath(); x.moveTo(left, base + 8); h.forEach((v, j) => x.lineTo(left + j * cell / (h.length - 1), base - Math.max(-90, Math.min(520, v)) * .1)); x.lineTo(left + cell, base + 8); x.fillStyle = colour(p.kind); x.fill();
+      write(measures(p), write(p.id + '. ', left, base + 44, 31, '#5b1d0c', true), base + 44, 31); write(p.lat.toFixed(5) + ', ' + p.lon.toFixed(5), left, base + 80, 31, '#56626a');
+    }
+    write([TILES.relief.credit, TEXT.title + ', ' + HOME.replace('https://', '')].join(' · '), GAP, H - 28, 30, '#56626a');
+    return new Promise((yes, no) => page.toBlob(f => f ? yes(f) : no(new Error('the picture is too large')), 'image/jpeg', .9));
   }
 
   // ── controls ──
-  map.on('click', e => {
-    if (saved || busy) return;
-    if (hidden && scan) { if (frame.getBounds().contains(e.latlng)) { mine.push(e.latlng); mineDraw(); test(); } return; }
-    pick(e.latlng, '', true);
-  });
   if (saved) {
-    $('bar').remove();
-    scan = {id: 0, places: [], progress: {state: 'done'}};
-    drawFrame(SETUP.result.outline);
-    map.fitBounds(frame.getBounds(), {padding: [24, 24]});
-    take(SETUP.result).then(result);
+    scan = Object.assign({places: [], reliefs: [], news: '', silent: false, photos: {}}, SETUP.scan);
+    dress(); draw(scan.outline); whole(); wear('relief'); take(SETUP.result); result();
     return;
   }
-  [['find', TEXT.modeFind], ['test', TEXT.modeTest]].forEach(([m, t]) => $('modes').append(el('button', {type: 'button', 'data-mode': m, on: {click: () => {
-    mode = m; hidden = false; wipe();
-    if (m === 'test' && km > 2) { km = 1; $('size').value = 1; }
-    if (centre) pick(centre, name); else welcome();
-    buttons();
-  }}}, t)));
-  $('place').placeholder = TEXT.placeholder; $('place').setAttribute('aria-label', TEXT.placeholder); $('find').textContent = TEXT.find;
-  (SETUP.sizes || [1, 2, 3, 5]).forEach(k => $('size').append(el('option', {value: k}, fill(TEXT.square, {k}))));
+  map.on('click', e => { if (state === 'choose') pick(e.latlng, '', false); });
+  $('place').placeholder = TEXT.placeholder; $('place').setAttribute('aria-label', TEXT.placeholder); $('size').setAttribute('aria-label', TEXT.extent); $('find').textContent = TEXT.find; $('go').textContent = TEXT.scan;
+  $('size').append(...SETUP.sizes.map(k => el('option', {value: k}, fill(TEXT.square, {k}))), el('option', {value: 'commune'}, TEXT.whole));
   $('size').value = km;
-  $('size').addEventListener('change', () => { km = +$('size').value; hidden = false; if (centre) pick(centre, name); });
+  $('size').addEventListener('change', () => { km = +$('size').value || 'commune'; if (centre) pick(centre, name); });
   $('go').addEventListener('click', run);
-  $('bar').addEventListener('submit', async e => {
-    e.preventDefault();
-    const q = $('place').value.trim();
-    if (!q || busy) return;
-    say([el('p', {}, fill(TEXT.searching, {q}))]);
-    try {
-      const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ro&q=' + encodeURIComponent(q))).json();
-      if (!r.length) return say([el('p', {class: 'alarm'}, fill(TEXT.notFound, {q}))]);
-      hidden = false; pick([+r[0].lat, +r[0].lon], r[0].display_name.split(',')[0]);
-    } catch (x) { say([el('p', {class: 'alarm'}, TEXT.searchDown)]); }
-  });
-  map.fitBounds(cover ? cover.getBounds() : [[43.6, 20.3], [48.3, 29.7]]);
-  welcome();
-  buttons();
+  $('bar').addEventListener('submit', e => { e.preventDefault(); const q = $('place').value.trim(); if (q) find(q); });
+  choose();
 }
 start();
 })();

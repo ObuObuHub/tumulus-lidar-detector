@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use the scanner or the study, please cite them as below.
+title: Detecting burial mounds in Romanian LiDAR
+type: software
+authors:
+  - family-names: Chiper-Leferman
+    given-names: Andrei
+date-released: "2026-12-24"
+url: https://github.com/ObuObuHub/tumulus-lidar-detector
+license: MIT
