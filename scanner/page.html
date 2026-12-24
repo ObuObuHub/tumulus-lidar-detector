@@ -117,18 +117,18 @@ const TEXT = Object.assign({
   nodata: '{a} of {b} km² have no terrain data and were not scanned.', failed: '{a} of {b} km² could not be downloaded and were not scanned.', again: 'Try again',
   lost: 'The scanner is not answering. If the notebook was disconnected, choose Runtime, then Run all.',
   broke: 'The scan stopped because of an error: {e}',
-  headProbable: 'Probable mounds', headLook: 'Worth a second look', noteLook: 'About one in four of these is a mound.',
+  headProbable: 'Probable mounds', headLook: 'Worth a second look',
   headHill: 'On hillsides', noteHill: 'The scanner was tested only on flat ground, so these have no chance shown.',
   chance: 'chance', size: '{h} m high, {w} m wide', cut: 'Section through the place, west to east (solid) and south to north (line). Heights are drawn {x} times larger.',
   maps: 'Open in Google Maps', route: 'Directions', copy: 'Copy coordinates', copied: 'Copied',
   download: 'Download the list:', files: {csv: 'table (CSV)', kml: 'Google Earth (KML)', gpx: 'phone GPS (GPX)', html: 'this page (HTML)'},
-  meaning: 'The chance comes from blind tests on 1,476 km² of south-west Romania: of the places with the same score, how many were read as mounds on the relief, without knowing the score. They were not checked in the field.',
+  meaning: 'The chance: of the places with the same score in Dolj, how many are mounds, drawn on old maps or recognised on the relief.',
   proof: 'Shape is not proof: only a field visit confirms a mound. Please do not dig; report finds to the county heritage office.',
   mark: 'Tap every mound you can see on the relief. Tap a mark again to remove it.', marked1: '1 place marked.', markedN: '{n} places marked.',
   answer: 'Show the scanner’s answer', clear: 'Clear my marks',
   verdict: 'Both of you: {b}. Only you: {y}. Only the scanner: {s}.', verdictNone: 'You and the scanner agree: no mounds here.',
   verdictNote: 'Your marks are blue. Neither answer is the truth.',
-  layerMap: 'Map', layerSat: 'Satellite', layerRelief: 'Relief', layerCover: 'Terrain data', ground: 'Terrain: © ANCPI, LAKI III'
+  layerMap: 'Map', layerSat: 'Satellite', layerRelief: 'Relief', layerCover: 'Terrain data', layerPlan: 'Old plan 1:20,000', layerSoviet: 'Old map 1:50,000', ground: 'Terrain: © ANCPI, LAKI III'
 }, SETUP.text || {});
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const num = (v, d) => v.toLocaleString(TEXT.locale, {minimumFractionDigits: d, maximumFractionDigits: d});
@@ -161,11 +161,12 @@ function start() {
   // ── map ──
   const esri = (name, credit) => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/' + name + '/MapServer/tile/{z}/{y}/{x}', {attribution: credit, maxZoom: 19, maxNativeZoom: 18});
   const topo = esri('World_Topo_Map', 'Map © Esri, HERE, Garmin, OpenStreetMap contributors'), sat = esri('World_Imagery', 'Images © Esri, Maxar');
+  const old = name => L.tileLayer('https://services.geo-spatial.org/geoserver/gwc/service/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=eharta:' + name + '&STYLE=&TILEMATRIXSET=EPSG:900913&TILEMATRIX=EPSG:900913:{z}&TILEROW={y}&TILECOL={x}&FORMAT=image/jpeg', {attribution: 'Old maps: geo-spatial.org (eHarta), CC BY-SA', maxZoom: 19, maxNativeZoom: 16});
   const map = L.map('map', {layers: [topo], zoomControl: false, maxZoom: 19, zoomSnap: .25});
   const relief = L.layerGroup([], {attribution: TEXT.ground}).addTo(map), holes = L.layerGroup().addTo(map);
   const rings = L.layerGroup().addTo(map), marks = L.layerGroup().addTo(map), yours = L.layerGroup().addTo(map);
   const cover = SETUP.coverage && L.geoJSON(SETUP.coverage, {interactive: false, style: {color: '#2f7d4a', weight: 2, fill: false}}).addTo(map);
-  L.control.layers({[TEXT.layerMap]: topo, [TEXT.layerSat]: sat}, Object.assign({[TEXT.layerRelief]: relief}, cover ? {[TEXT.layerCover]: cover} : {})).addTo(map);
+  L.control.layers({[TEXT.layerMap]: topo, [TEXT.layerSat]: sat, [TEXT.layerPlan]: old('mozaic_planuri_tragere_20k'), [TEXT.layerSoviet]: old('mozaic_soviet_50k')}, Object.assign({[TEXT.layerRelief]: relief}, cover ? {[TEXT.layerCover]: cover} : {})).addTo(map);
   L.control.zoom({position: 'bottomright'}).addTo(map);
   L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
   map.attributionControl.setPrefix(false);
@@ -373,7 +374,7 @@ function start() {
   }
   function list() {
     const open = document.querySelector('#list details[open]'), id = open && open.id, out = [];
-    [['probable', TEXT.headProbable, ''], ['look', TEXT.headLook, TEXT.noteLook], ['hillside', TEXT.headHill, TEXT.noteHill]].forEach(([k, head, note]) => {
+    [['probable', TEXT.headProbable, ''], ['look', TEXT.headLook, ''], ['hillside', TEXT.headHill, TEXT.noteHill]].forEach(([k, head, note]) => {
       if (of(k).length) out.push(el('h2', {}, head), note ? el('p', {}, note) : null, ...of(k).map(row));
     });
     if (scan.progress.state !== 'running') out.push(foot());
