@@ -128,12 +128,11 @@
     <div id="side"><div id="list"></div></div>
   </div>
 </div>
-<script type="application/json" id="setup">/*SETUP*/</script>
 <script>
 (function () {
 'use strict';
 /*GROUND*/
-const SETUP = JSON.parse(document.getElementById('setup').textContent), saved = SETUP.mode === 'file';
+const SETUP = /*SETUP*/, saved = SETUP.mode === 'file';
 const TEXT = Object.assign({
   locale: 'en-GB', title: 'Mound scanner',
   placeholder: 'Village, town or coordinates', find: 'Search', extent: 'Size of the area', square: '{k} × {k} km', whole: 'Whole commune', wholeKm: 'whole commune, {a} km²', scan: 'Scan', stop: 'Stop', resume: 'Continue', fresh: 'New scan', download: 'Download',
