@@ -60,8 +60,7 @@ ones are mostly missed, and those narrower than 16 m are left out.
 
 ## Acknowledgements
 
-Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their guidance and advice, and to Dr. Mihai
-Niculiță for publishing the Jijia data.
+Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their guidance and advice.
 
 ## Data
 
