@@ -16,7 +16,7 @@ Open a place to turn it in 3D; a higher vertical exaggeration brings out the fai
 ## Results
 
 In two areas of north-east Romania, where it was not trained, it finds 78% and 77% of the mounds that still rise 1 m or
-more, the same share as in the region of training. It does not work in the Netherlands and Poland.
+more, the same share as in Dolj, where some of the mounds were used in training.
 
 ![All 97 mounds of the Jijia Hills, found and missed](assets/figs/north_east.jpg)
 

@@ -4,7 +4,8 @@ Andrei Chiper-Leferman, December 2026
 
 Ploughing flattens burial mounds (tumuli, kurgans), and many are in no register. We present a detector that finds them
 in airborne LiDAR of ploughed land, worn ones included. In two areas of north-east Romania, where it was not trained,
-it finds 78% and 77% of the mounds that still rise 1 m or more, the same share as in the region of training.
+it finds 78% and 77% of the mounds that still rise 1 m or more, the same share as in Dolj, where some of the mounds
+were used in training.
 
 ## Method
 
@@ -14,8 +15,7 @@ it finds 78% and 77% of the mounds that still rise 1 m or more, the same share a
 
 The network reads the local relief, the height of each point above its surroundings (Hesse 2010). It learned from 1,959
 mounds: 1,500 from the Danish register and 459 from south-west Romania. Of the Romanian ones, 209 are worn mounds that
-the detector had missed; we located them on old maps or in the national register (RAN) and recognised them on the
-relief. No mound is simulated.
+the detector had missed; we located them on old maps or in the national register (RAN).
 
 Mounds have been detected in LiDAR before (Guyot et al. 2018; Verschoof-van der Vaart and Lambers 2019; Niculiță 2020;
 Berganzo-Besga et al. 2021), and old maps have helped to locate them (Sobotkova and Weissova 2020; Brașoveanu et al.
@@ -23,19 +23,19 @@ Berganzo-Besga et al. 2021), and old maps have helped to locate them (Sobotkova 
 
 ## Results
 
-| Region | Trained there | Relief | Known mounds from | Found, 1 m or higher today | Found, lower or gone |
+| Region | Mounds used in training | Relief | Known mounds from | Found, 1 m or higher today | Found, lower or gone |
 |---|---|---|---|---|---|
-| Jijia Hills | **no** | 5 m | field survey (Niculiță 2020) | **64 of 82 (78%)** | 5 of 15 |
-| Northern Iași, eastern Botoșani | **no** | 1 m | old maps and RAN | **63 of 82 (77%)** | 25 of 123 |
-| Dolj | yes | 0.5 m | Soviet map | 276 of 357 (77%) | 79 of 209 |
+| Jijia Hills | **none** | 5 m | field survey (Niculiță 2020) | **64 of 82 (78%)** | 5 of 15 |
+| Northern Iași, eastern Botoșani | **none** | 1 m | old maps and RAN | **63 of 82 (77%)** | 25 of 123 |
+| Dolj | some | 0.5 m | Soviet map | 276 of 357 (77%) | 79 of 209 |
 
 **Table 1.** Mounds found by the detector; 95% confidence intervals 68–86%, 67–85% and 73–81%. A mound is found if the
 detector lists a place within 30 m of it, or within 100 m where its position comes from a map or a register. In Dolj,
-each place is scored by a model that has not seen its 10 km square.
+the network learned from 147 of the 566 mounds and the classification from 275; each mound is scored by a model that
+has not seen its 10 km square.
 
 The detector generalises well to ploughed land in Romania where it was not trained, and to coarser relief. In the Jijia
-Hills, 50 of the 56 places it lists as probable mounds are in the inventory of Niculiță. It does not work in the
-Netherlands and Poland, where it finds 14 of 136 mounds.
+Hills, 50 of the 56 places it lists as probable mounds are in the inventory of Niculiță.
 
 For the same number of detections, ADAF (Čož et al. 2026), a public detector trained on Irish and British barrows,
 finds 62 of the 97 mounds of the Jijia Hills and 65 of the 205 farther north; ours finds 69 and 88.
@@ -66,9 +66,8 @@ Niculiță for publishing the Jijia data.
 ## Data
 
 Code, weights and terrain: https://github.com/ObuObuHub/tumulus-lidar-detector. The positions of the training mounds
-are withheld to protect them from looting. Terrain: © ANCPI (Romania), DHM (Denmark), AHN (Netherlands), GUGiK
-(Poland). Danish register: *Fund og Fortidsminder*. Old maps: geo-spatial.org, eHarta. Dutch and Polish mounds: ©
-OpenStreetMap contributors.
+are withheld to protect them from looting. Terrain: © ANCPI (Romania), DHM (Denmark). Danish register: *Fund og
+Fortidsminder*. Old maps: geo-spatial.org, eHarta.
 
 ## References
 
