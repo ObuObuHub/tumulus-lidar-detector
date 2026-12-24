@@ -65,7 +65,7 @@
 #app .stage canvas { flex: 1; min-height: 0; width: 100%; cursor: grab; touch-action: pan-y; }
 #app .stage canvas:active { cursor: grabbing; }
 #app .stage > b { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 600; }
-#app .stage p { display: none; position: absolute; left: 16px; top: 10px; margin: 0; font-size: 20px; }
+#app .stage p { display: none; position: absolute; left: 48px; top: 8px; margin: 0; font-size: 20px; }
 #app .stage button { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; border: 0; }
 #app .stage button svg { display: block; margin: auto; }
 #app .stage .set { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -80,6 +80,7 @@
 #app .stage [type=checkbox]:checked { background: var(--mound); }
 #app .stage [type=checkbox]:checked::before { left: 17px; }
 #app .stage.whole { position: fixed; z-index: 2000; background: var(--paper); }
+#app .stage.whole button { right: auto; left: 0; }
 #app .stage.whole p { display: block; }
 #app .stage.whole canvas { touch-action: none; }
 #app .stage.whole .set { padding: 0 16px 8px; column-gap: 32px; }
@@ -391,7 +392,7 @@ function start() {
     const slide = el('input', {type: 'range', min: 1, max: 20, value: 5, on: {input: () => { times.textContent = fill(TEXT.times, {x: slide.value}); draw(); }}});
     const [curves, tint] = [0, 1].map(() => el('input', {type: 'checkbox', role: 'switch', checked: '', on: {change: () => draw()}}));
     const icon = d => `<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
-    const larger = el('button', {type: 'button', on: {click: () => whole(!box.classList.contains('whole'))}});
+    const larger = el('button', {type: 'button', on: {click: () => flip()}});
     const box = el('div', {class: 'stage'}, canvas, north, title, larger,
       el('div', {class: 'set'}, el('label', {}, times, slide), 
         el('label', {}, curves, el('span', {}, TEXT.lines, step)), el('label', {}, tint, el('span', {}, TEXT.tint, el('small', {}, '0', el('i'), top)))));
@@ -401,9 +402,22 @@ function start() {
       larger.innerHTML = icon(yes ? 'M5 5l12 12M17 5L5 17' : 'M13 4h5v5M9 18H4v-5M18 4l-6 6M4 18l6-6');
       larger.setAttribute('aria-label', yes ? TEXT.smaller : TEXT.larger);
       (yes ? app : home).append(box);
-      if (!yes) zoom = 1;
+      if (!yes) { zoom = 1; box.style.inset = ''; } else if (SETUP.mode === 'colab') fit();
       draw();
     }
+    // a notebook may show only a part of this page: the large view keeps to that part
+    let next = 0;
+    function fit() {
+      clearTimeout(next);
+      new IntersectionObserver(([seen], eye) => {
+        eye.disconnect();
+        if (!box.classList.contains('whole')) return;
+        const r = seen.intersectionRect;
+        if (r.height > 160) box.style.inset = `${r.top}px 0 ${innerHeight - r.bottom}px`;
+        next = setTimeout(fit, 250);
+      }).observe(app);
+    }
+    function flip() { whole(!box.classList.contains('whole')); larger.focus({preventScroll: true}); }
     function draw() { waiting = waiting || requestAnimationFrame(paint); }
     function paint() {
       waiting = 0;
@@ -454,7 +468,7 @@ function start() {
     ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, e => held.delete(e.pointerId)));
     canvas.addEventListener('wheel', e => { if (e.ctrlKey || box.classList.contains('whole')) { e.preventDefault(); closer(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); } }, {passive: false});
     canvas.addEventListener('keydown', e => { const k = {ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -4], ArrowDown: [0, 4]}[e.key]; if (k) { e.preventDefault(); move(...k); } });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('whole')) whole(false); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('whole')) { e.stopImmediatePropagation(); flip(); } }, true);      // before the notebook takes the key
     if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas);
     canvas.addEventListener('webglcontextlost', () => { box.remove(); home.classList.remove('solid'); stage = null; });      // a phone may take the graphics back: the flat picture returns
 
