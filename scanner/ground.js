@@ -104,7 +104,7 @@ function groundView({TEXT, fill, num, el, still, tiles, seen}) {
       vec3 c = dressed > .5 ? texture(drape, sheet(at)).rgb * mix(1., light, .55) : mix(vec3(.82, .82, .805), vec3(.85, .40, .27), .8 * smoothstep(.15, .8, r.y)) * light;
       c = mix(c, vec3(.55), .8 * l.w);                        // nothing was measured here
       float v = (r.x + dot(slope, at) + from) / every, w = fwidth(v), fifth = step(mod(floor(v + .5), 5.), .5);      // contours, every fifth heavier
-      c = mix(c, vec3(.12, .15, .17), (1. - smoothstep(.0, 1., abs(fract(v - .5) - .5) / w - .35 - .4 * fifth)) * mix(.5, .75, dressed) * (1. - smoothstep(.25, .5, w)));
+      c = mix(c, vec3(.12, .15, .17), (1. - smoothstep(.0, 1., abs(fract(v - .5) - .5) / w - .3 - .3 * fifth)) * mix(.3, .5, dressed) * (1. - smoothstep(.25, .5, w)));
       float s = dot(at, vec2(right.y, -right.x));             // where the profile runs
       c = mix(c, vec3(.12, .15, .17), (1. - smoothstep(.3, 1.3, abs(s) / fwidth(s))) * .55);
       ink = vec4(c, 1.);
@@ -234,7 +234,7 @@ function groundView({TEXT, fill, num, el, still, tiles, seen}) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h || !g) return;
     // moving, a slow device draws fewer points; standing still, every device draws all that its screen can show
-    const most = Math.min(Math.max(devicePixelRatio || 1, 1), 3, Math.sqrt(9e6 / w / h));
+    const most = Math.min(Math.max(devicePixelRatio || 1, 2), 3, Math.sqrt(9e6 / w / h));      // at least two points a pixel: thin lines stay thin on an ordinary screen
     if (!resting) { const took = now - last; last = now; if (took > 40 && took < 400) { if (++slow > 3) { slow = 0; ease = Math.max(.35, ease * .75); } } else slow = 0; }
     const sharp = resting ? most : most * ease, v = frame = look(w, h);
     render(v, Math.round(w * sharp), Math.round(h * sharp));

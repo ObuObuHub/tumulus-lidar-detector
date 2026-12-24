@@ -333,10 +333,11 @@ def _answer(app, name, args):
 def colab(folder="/content"):
     """Show the page under the notebook cell."""
     from google.colab import output
-    from IPython.display import HTML, JSON, display
+    from IPython.display import HTML, JSON, clear_output, display
 
     from .networks import Model
 
     app = App(Tiles(cache=os.path.join(folder, "tiles")), Model(), os.path.join(folder, "scans"))
     output.register_callback("scanner", lambda name, args: JSON(_answer(app, name, args)))
+    clear_output(wait=True)         # what was written while it was starting
     display(HTML(page(app.setup("colab"))))

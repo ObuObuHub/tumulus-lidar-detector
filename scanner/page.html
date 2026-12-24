@@ -13,8 +13,11 @@
   --ink: #1f282d; --soft: #56626a; --line: #d3d8d8; --edge: #98a3a8; --paper: #fff; --shade: #f4f6f5; --relief: #e9ebea;
   --mound: #a63d22; --water: #17688e; --alarm: #a3123a;
   font: 16px/1.4 "Barlow Semi Condensed", "Avenir Next Condensed", "Roboto Condensed", system-ui, sans-serif;
-  color: var(--ink); background: var(--paper); display: grid; grid-template-columns: minmax(0, 1fr) 390px; height: 660px;
+  color: var(--ink); background: var(--paper); display: grid; grid-template-columns: minmax(0, 1fr) 390px; height: var(--tall, 660px);
 }
+/* in a notebook: a card of its own, with room above for the buttons the notebook lays over a cell */
+#app.notebook { margin-top: 28px; border: 1px solid var(--line); border-radius: 8px; }
+@media (min-width: 761px) { #app.notebook { overflow: clip; } }
 #app.window { height: 100vh; height: 100dvh; }
 #app * { box-sizing: border-box; }
 #app p { margin: 0; text-wrap: pretty; }
@@ -31,7 +34,7 @@
 #left { position: relative; z-index: 0; }
 #map { position: absolute; inset: 0; background: var(--relief); font: inherit; z-index: 0; }
 #map.pick, #map.pick .leaflet-interactive { cursor: crosshair; }
-#views { position: absolute; top: calc(10px + var(--top, 0px)); right: 10px; z-index: 2; display: flex; gap: 6px; }
+#views { position: absolute; top: calc(10px + var(--lift, 0px)); right: 10px; z-index: 2; display: flex; gap: 6px; }
 #app #views button { height: 34px; padding: 0 12px; border-radius: 17px; }
 #app #views button[aria-checked=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .mk { overflow: visible; }
@@ -62,15 +65,16 @@
 #app .earlier { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: auto; min-height: 44px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; font-weight: 500; text-align: left; white-space: normal; }
 #app .earlier span { color: var(--soft); font-weight: 400; white-space: nowrap; }
 #list details { border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 104px; }
+#list details[open] { background: var(--shade); }
 #list summary { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 12px; padding: 10px 16px; cursor: pointer; list-style: none; align-items: center; }
 #list summary::-webkit-details-marker { display: none; }
 #list summary img { width: 84px; height: 84px; display: block; grid-row: 1 / 3; background: var(--relief); }
 #list summary svg { display: block; width: 100%; height: 50px; }
-#list summary i { font-style: normal; color: var(--water); margin-left: 6px; }
+#list summary i { font-style: normal; color: var(--soft); margin-left: 6px; }
 /* an open place is drawn larger below, so its small pictures go */
-#list details[open] > summary { grid-template-columns: 1fr; background: var(--shade); padding-bottom: 4px; }
+#list details[open] > summary { grid-template-columns: 1fr; padding-bottom: 4px; }
 #list details[open] > summary img, #list details[open] > summary svg { display: none; }
-#list .more { padding: 0 16px 16px; background: var(--shade); }
+#list .more { padding: 0 16px 16px; }
 #list .view img { width: 100%; display: block; }
 #list .view.solid img { display: none; }
 #list dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 16px; margin: 12px 0 8px; }
@@ -94,10 +98,11 @@
 #side .scene .keep, #side .scene .times input, #side .scene .credit { display: none; }
 #app .scene .credit { position: absolute; right: 0; bottom: 0; font-size: 11px; padding: 0 5px; }
 #left .scene { position: absolute; inset: var(--top, 0) 0 var(--bottom, 0); aspect-ratio: auto; z-index: 1; background: var(--shade); }
-#left .scene canvas { touch-action: none; }
+#left .scene canvas { touch-action: none; height: calc(100% - 48px); }
 #left .scene .tools { left: 10px; right: auto; top: 10px; display: flex; flex-direction: row-reverse; gap: 8px; }
-#left .scene .times { left: 0; right: 0; bottom: 20px; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 16px; color: var(--ink); pointer-events: none; }
-#left .scene .times input { width: min(260px, 40%); margin: 0; accent-color: var(--mound); cursor: pointer; pointer-events: auto; }
+#left .scene .times { left: 0; right: 0; bottom: 0; height: 48px; display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 16px; color: var(--ink); background: var(--paper); border-top: 1px solid var(--line); }
+#left .scene .times input { width: min(260px, 40%); margin: 0; accent-color: var(--mound); cursor: pointer; }
+#left .scene .credit { bottom: 48px; }
 #app .profile svg { display: block; width: 100%; margin-top: 6px; }
 #app .profile text { font-size: 13px; fill: var(--soft); }
 
@@ -192,6 +197,7 @@ function start() {
   const app = $('app');
   document.title = TEXT.title;
   if (SETUP.mode !== 'colab') { app.classList.add('window'); document.body.style.margin = 0; }
+  else { app.classList.add('notebook'); app.style.setProperty('--tall', Math.max(520, Math.min(900, screen.availHeight - 290)) + 'px'); }      // the whole scanner in sight, under the bars of the notebook
   const wide = () => matchMedia('(min-width: 761px)').matches;
 
   // ── map ──
@@ -513,12 +519,12 @@ function start() {
   let eye = 0;
   function large(yes) {
     clearTimeout(eye);
-    if (!yes || SETUP.mode !== 'colab') return ['--top', '--bottom'].forEach(k => $('left').style.removeProperty(k));
+    if (!yes || SETUP.mode !== 'colab') return ['--top', '--bottom', '--lift'].forEach(k => $('left').style.removeProperty(k));
     new IntersectionObserver(([part], o) => {
       o.disconnect();
       if (!$('left').querySelector('.scene')) return;
-      const r = part.intersectionRect, box = wide() ? $('left').getBoundingClientRect() : {top: 0, bottom: innerHeight};
-      if (r.height > 160) { $('left').style.setProperty('--top', Math.max(0, r.top - box.top) + 'px'); $('left').style.setProperty('--bottom', Math.max(0, box.bottom - r.bottom) + 'px'); }
+      const r = part.intersectionRect, left = $('left').getBoundingClientRect(), box = wide() ? left : {top: 0, bottom: innerHeight};
+      if (r.height > 160) Object.entries({top: Math.max(0, r.top - box.top), bottom: Math.max(0, box.bottom - r.bottom), lift: Math.max(r.top, box.top) - left.top}).forEach(([k, v]) => $('left').style.setProperty('--' + k, v + 'px'));
       eye = setTimeout(large, 250, true);
     }).observe(app);
   }
