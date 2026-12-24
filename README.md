@@ -1,8 +1,8 @@
 # tumulus-lidar-detector
 
-Finds probable burial mounds (tumuli, kurgans) on ploughed plains, in airborne LiDAR, including mounds that ploughing
-has partly erased. Each place comes with its chance of being a mound, its height and width, a picture of the relief and
-its coordinates.
+Finds probable burial mounds (tumuli, kurgans) in airborne LiDAR of ploughed plains, including part of those worn down to
+less than a metre. Each detection comes with its chance of being a mound, height, width, a picture of the relief and
+coordinates.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb)
 **Run it in your browser, with nothing to install:** press ▶, tap the map and scan.
@@ -11,23 +11,21 @@ Open a place to turn it in 3D; a higher vertical exaggeration brings out the fai
 
 ![A mound opened in the scanner](assets/figs/scanner.jpg)
 
-![Search, measure, judge](assets/figs/fig1_how_it_works.png)
+![Detection, measurement, classification](assets/figs/fig1_how_it_works.png)
 
 ## Results
 
-| | Version 2.1 | 2.0 | 1 | ADAF¹ |
-|---|---|---|---|---|
-| **South-west Romania**, 1,000 km² of plain, first 100 places: mounds/something else | **85/4** | 76/12 | 64/32 | 39/53 |
-| **North-east Romania**, never seen before, 200 km²: known mounds found (97 in all)/other places listed | **69/17** | 63/40 | | |
+In two areas of north-east Romania, where it was not trained, it finds 78% and 77% of the mounds that still rise 1 m or
+more, the same share as in the region of training. It does not work in the Netherlands and Poland.
 
-¹ Public detector trained on Irish and British sites (Čož et al. 2026), used as published.
+![All 97 mounds of the Jijia Hills, found and missed](assets/figs/north_east.jpg)
 
-- **New in 2.1:** the network also learned from faint mounds drawn on old maps and recognised by the author on the relief.
-- **Resolution:** made for 0.5 m. On the same ground at 5 m, with a list just as long, it still finds 55 of 58 mounds.
-- **Not found:** levelled mounds, most of the low and wide ones, and small barrows: in the Netherlands and Poland it
-  finds very few. In hills it was tested only a little.
+The 97 mounds of the Jijia Hills, mapped and checked in the field by M. Niculiță. Relief rebuilt from Niculiță (2020),
+CC BY 4.0.
 
-“Mound” means read as a mound on the relief, not checked in the field. Method, tests and limits: **[STUDY.md](STUDY.md)**.
+New places have not been checked in the field. Of the places shown with a chance of about 90%, three in four are mounds.
+
+The study: **[STUDY.md](STUDY.md)**.
 
 ## On your computer
 
@@ -49,15 +47,13 @@ written to `~/mound-scans`. Terrain is downloaded as needed; `--tiles FOLDER` us
 
 ## Data and credits
 
-- **Terrain:** ANCPI, *LAKI III* national LiDAR, from this project's copy,
-  [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles) (Dolj, Gorj, Mehedinți, Caraș-Severin;
-  © ANCPI, unmodified). ANCPI no longer serves these tiles; to our knowledge this is the only public copy.
-- **Mounds:** Denmark, *Fund og Fortidsminder*; Romania, recognised on the relief; north-east test, M. Niculiță (2020).
+- **Terrain:** *LAKI III* airborne LiDAR, © ANCPI, unmodified, for the counties of Dolj, Gorj, Mehedinți and
+  Caraș-Severin, from this project's copy, [`tumulus-lidar-tiles`](https://github.com/ObuObuHub/tumulus-lidar-tiles).
+- **Mounds:** Denmark, *Fund og Fortidsminder*; Romania, National Archaeological Record (RAN), old maps and our readings
+  of the relief; Jijia Hills, M. Niculiță (2020).
 - **Old maps in the scanner:** [geo-spatial.org](https://www.geo-spatial.org/vechi/articole/eHarta), eHarta.
 - Author: **Chiper-Leferman Andrei** (ObuObuHub). Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi**
   for their guidance and advice.
-
-Version 1 stays available: [STUDY_v1.md](STUDY_v1.md), `tools/`.
 
 ## License
 
