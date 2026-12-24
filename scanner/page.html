@@ -44,7 +44,7 @@
 #say .run i { display: block; height: 100%; background: var(--mound); transition: width .5s linear; }
 #say .acts { display: flex; gap: 8px; margin-top: 10px; }
 #list { overflow-y: auto; overscroll-behavior: contain; }
-#list h2 { font: inherit; font-weight: 600; margin: 0; padding: 14px 16px 2px; }
+#list h2 { font: inherit; font-weight: 600; color: inherit; margin: 0; padding: 14px 16px 2px; }
 #list h2 + p { margin: 0; padding: 0 16px 6px; color: var(--soft); }
 #list details { border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 104px; }
 #list summary { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 0 12px; padding: 10px 16px; cursor: pointer; list-style: none; align-items: center; }
@@ -161,7 +161,7 @@ function start() {
   // ── map ──
   const esri = (name, credit) => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/' + name + '/MapServer/tile/{z}/{y}/{x}', {attribution: credit, maxZoom: 19, maxNativeZoom: 18});
   const topo = esri('World_Topo_Map', 'Map © Esri, HERE, Garmin, OpenStreetMap contributors'), sat = esri('World_Imagery', 'Images © Esri, Maxar');
-  const map = L.map('map', {layers: [topo], zoomControl: false, maxZoom: 19});
+  const map = L.map('map', {layers: [topo], zoomControl: false, maxZoom: 19, zoomSnap: .25});
   const relief = L.layerGroup([], {attribution: TEXT.ground}).addTo(map), holes = L.layerGroup().addTo(map);
   const rings = L.layerGroup().addTo(map), marks = L.layerGroup().addTo(map), yours = L.layerGroup().addTo(map);
   const cover = SETUP.coverage && L.geoJSON(SETUP.coverage, {interactive: false, style: {color: '#2f7d4a', weight: 2, fill: false}}).addTo(map);
@@ -202,7 +202,7 @@ function start() {
     if (scan) wipe();
     centre = L.latLng(ll); name = label || '';
     drawFrame(square(centre, km));
-    if (!quiet) map.fitBounds(frame.getBounds(), {padding: [24, 24], maxZoom: 15});
+    if (!quiet) map.fitBounds(frame.getBounds(), {padding: [24, 24], maxZoom: 15, animate: false});
     say([el('p', {}, fill(TEXT.picked, {place: name || TEXT.here, k: km})), mode === 'test' ? el('p', {}, TEXT.startTest) : null].filter(Boolean));
     buttons();
   }

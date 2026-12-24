@@ -40,9 +40,10 @@ def find(area, piece, model, report=lambda step, share: None):
     if not np.isfinite(area.two).any():
         return []
     version = model.version_for(west, south)     # pieces never cross a 10 km line
-    xy = search.propose(area, model, version, lambda share: report("search", 0.8 * share))
+    report("search", 0)
+    xy = search.propose(area, model, version, lambda share: report("search", 0.65 * share))
     xy = xy[_inside(xy, west - TWINS, south - TWINS, east + TWINS, north + TWINS)]
-    first = search.look_closer(area, xy, model, version, lambda share: report("search", 0.8 + 0.2 * share))
+    first = search.look_closer(area, xy, model, version, lambda share: report("search", 0.65 + 0.35 * share))
     good = first >= model.limits["propose"]
     xy, first = xy[good], first[good]
     xy = xy[distinct(xy, first)]

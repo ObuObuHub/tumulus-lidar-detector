@@ -7,8 +7,10 @@ import time
 import numpy as np
 
 from . import engine, pictures
+from .relief import MARGIN
 
 ORDER = {"probable": 0, "look": 1, "hillside": 2}
+STEPS = {"terrain": 0.35, "search": 0.5, "measure": 0.15}       # steps of the work on a piece and their share of the bar
 
 
 def box_around(lat, lon, km):
@@ -34,7 +36,8 @@ class Scan:
         self.results = {}
         self.step, self.share, self.state, self.error = "terrain", 0.0, "waiting", None
         self._stop, self._lock = threading.Event(), threading.Lock()
-        self._spent, self._worked = 0.0, 0
+        self._piece, self._fresh, self._clock = None, set(), 0.0      # piece being scanned; pieces finished in this run
+        self._pace = {step: [0.0, 0.0] for step in STEPS}             # seconds spent in each step, km2 they covered
         os.makedirs(os.path.join(folder, "pieces"), exist_ok=True)
         request, path = {"box": list(self.box), "model": model.version}, os.path.join(folder, "scan.json")
         if os.path.exists(path):
@@ -54,19 +57,21 @@ class Scan:
     def run(self):
         """Scan what is not finished yet. Returns True when everything is done, False when stopped."""
         self.state, self.error = "running", None
+        self._piece, self._fresh = None, set()
         try:
             for piece in self.pieces:
-                old = self.results.get(piece)
-                if old and not any(s[2] == "failed" for s in old["squares"]):
+                if self._finished(piece):
                     continue
                 if self._stop.is_set():
                     self.state = "stopped"
                     return False
-                start = time.time()
-                result = self._scan(piece)
                 with self._lock:
-                    self.results[piece] = result
-                self._spent, self._worked = self._spent + time.time() - start, self._worked + 1
+                    self._piece, self.step, self.share, self._clock = piece, "terrain", 0.0, time.time()
+                result = self._scan(piece)
+                self._report("measure", 1)
+                with self._lock:
+                    self.results[piece], self._piece = result, None
+                    self._fresh.add(piece)
             self.state = "done"
             return True
         except Exception as e:
@@ -90,11 +95,21 @@ class Scan:
     def stop(self):
         self._stop.set()
 
+    def _finished(self, piece):
+        """Nothing left to do for this piece in this run; squares that could not be fetched are tried again once per run."""
+        old = self.results.get(piece)
+        return piece in self._fresh or old is not None and not any(s[2] == "failed" for s in old["squares"])
+
     def _report(self, step, share):
-        self.step, self.share = step, share
+        """Called along the way: `share` of this step is done. The time since the last call went into the step before."""
+        now = time.time()
+        with self._lock:
+            pace = self._pace[self.step]
+            pace[0] += now - self._clock
+            pace[1] += ((share if step == self.step else 1) - self.share) * _terrain(self._piece)
+            self.step, self.share, self._clock = step, share, now
 
     def _scan(self, piece):
-        self._report("terrain", 0)
         area, squares = engine.read(piece, self.tiles, self._report)
         places = engine.find(area, piece, self.model, self._report)
         for p in places:
@@ -139,13 +154,16 @@ class Scan:
         return {**{k: round(v, 2) for k, v in km.items()}, "missing": missing}
 
     def progress(self):
-        """How far the scan is: 0-1, the current step and the seconds left (None until the first piece is done)."""
-        done, total = len(self.results), len(self.pieces)
-        now = {"terrain": 0.0, "search": 0.35, "measure": 0.85}[self.step] + self.share * {"terrain": 0.35, "search": 0.5, "measure": 0.15}[self.step]
-        share = 1.0 if self.state == "done" else min(1.0, (done + (now if self.state == "running" else 0)) / total)
-        left = self._spent / self._worked * max(0, total - done - now) if self._worked and self.state == "running" else None
-        return {"state": self.state, "step": self.step, "share": round(share, 3), "left": left and round(left), "error": self.error,
-                "pieces": [done, total]}
+        """How far the scan is: 0-1, the current step and the seconds left at the pace of this scan (None while unknown)."""
+        with self._lock:
+            whole, rest = sum(map(_terrain, self.pieces)), sum(_terrain(p) for p in self.pieces if not self._finished(p))
+            here, now = _terrain(self._piece) if self._piece else 0, list(STEPS).index(self.step)
+            done = {step: here * (1 if i < now else self.share if i == now else 0) for i, step in enumerate(STEPS)}
+            share = 1 - (rest - sum(STEPS[step] * done[step] for step in STEPS)) / whole
+            left = None
+            if self.state == "running" and self._pace["search"][1] > 0.1 * here:
+                left = round(sum(seconds / km2 * (rest - done[step]) for step, (seconds, km2) in self._pace.items() if km2))
+            return {"state": self.state, "step": self.step, "share": round(share, 3), "left": left, "error": self.error}
 
     def reliefs(self):
         """Relief pictures ready so far: [name, bounds]."""
@@ -155,6 +173,12 @@ class Scan:
     def relief(self, name):
         with open(os.path.join(self.folder, "pieces", os.path.basename(name) + ".webp"), "rb") as f:
             return f.read()
+
+
+def _terrain(piece):
+    """km2 read for a piece, with the margin around it: the work grows with them."""
+    west, south, east, north = piece
+    return (east - west + 2 * MARGIN) * (north - south + 2 * MARGIN) / 1e6
 
 
 def _write(path, content):
