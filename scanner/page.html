@@ -59,7 +59,31 @@
 #list .more { padding: 0 16px 16px; background: #f4f6f5; }
 #list .view { position: relative; }
 #list .view img { width: 100%; display: block; }
-#list .view span { position: absolute; left: 10px; bottom: 8px; width: 22.73%; border: solid #fff; border-width: 0 2px 2px; color: #fff; text-align: center; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000; line-height: 1.1; padding-bottom: 2px; }
+#list .view.solid img { aspect-ratio: 5 / 4; object-fit: cover; }
+#list .view > span { position: absolute; left: 10px; bottom: 8px; width: 22.73%; border: solid #fff; border-width: 0 2px 2px; color: #fff; text-align: center; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000; line-height: 1.1; padding-bottom: 2px; }
+#app .stage { position: absolute; inset: 0; display: flex; flex-direction: column; background: #f4f6f5; }
+#app .stage canvas { flex: 1; min-height: 0; width: 100%; cursor: grab; touch-action: pan-y; }
+#app .stage canvas:active { cursor: grabbing; }
+#app .stage > b { position: absolute; transform: translate(-50%, -50%); pointer-events: none; font-weight: 600; }
+#app .stage p { display: none; position: absolute; left: 16px; top: 10px; margin: 0; font-size: 20px; }
+#app .stage button { position: absolute; right: 0; top: 0; width: 44px; padding: 0; background: none; border: 0; }
+#app .stage button svg { display: block; margin: auto; }
+#app .stage .set { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#app .stage label { display: flex; align-items: center; gap: 8px; height: 44px; line-height: 1.2; cursor: pointer; }
+#app .stage label:first-child { flex: 1 0 100%; height: 38px; gap: 12px; }
+#app .stage small { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--soft); }
+#app .stage small i { width: 44px; height: 8px; background: linear-gradient(90deg, #edeeec, #aa468e); }
+#app .stage input { flex: none; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--mound); cursor: pointer; }
+#app .stage [type=range] { flex: 1; min-width: 0; height: 38px; }
+#app .stage [type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 22px; border-radius: 11px; background: #8d979d; }
+#app .stage [type=checkbox]::before { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+#app .stage [type=checkbox]:checked { background: var(--mound); }
+#app .stage [type=checkbox]:checked::before { left: 17px; }
+#app .stage.whole { position: fixed; z-index: 2000; background: var(--paper); }
+#app .stage.whole p { display: block; }
+#app .stage.whole canvas { touch-action: none; }
+#app .stage.whole .set { padding: 0 16px 8px; column-gap: 32px; }
+#app .stage.whole label:first-child { flex: 1 0 320px; height: 44px; }
 #list .cut { display: block; width: 100%; margin-top: 10px; }
 #list .cut text { font-size: 13px; fill: var(--soft); }
 #list .cut + p { margin: 2px 0 0; color: var(--soft); }
@@ -74,6 +98,12 @@
 .near .mk span { left: calc(16px + var(--r, 12px)); }
 .leaflet-container .leaflet-control-attribution { font-size: 11px; }
 @media (max-width: 760px) {
+  /* an open place fits under the map: its section is drawn larger below, so the small one goes */
+  #list .view.solid img { aspect-ratio: 4 / 3; }
+  #list details[open] summary { grid-template-columns: minmax(0, 1fr) auto; }
+  #list details[open] summary img, #list details[open] summary .section { display: none; }
+  #list details[open] .size { grid-area: 1 / 1; }
+  #list details[open] .chance { grid-area: 1 / 2; }
   #app { display: block; height: 680px; overflow-y: auto; }
   #map { height: 300px; position: sticky; top: 0; z-index: 2; }
   #list { overflow: visible; }
@@ -119,7 +149,8 @@ const TEXT = Object.assign({
   broke: 'The scan stopped because of an error: {e}',
   headProbable: 'Probable mounds', headLook: 'Worth a second look',
   headHill: 'On hillsides', noteHill: 'The scanner was tested only on flat ground, so these have no chance shown.',
-  chance: 'chance', size: '{h} m high, {w} m wide', cut: 'Section through the place, west to east (solid) and south to north (line). Heights are drawn {x} times larger.',
+  chance: 'chance', size: '{h} m high, {w} m wide', cut: 'Topographic profile, west–east (filled) and south–north (line). Vertical exaggeration × {x}.',
+  turn: 'Terrain model in 3D', times: 'Vertical exaggeration × {x}', lines: 'Contour lines', step: 'interval {d} m', tint: 'Local relief', larger: 'Open large', smaller: 'Close',
   maps: 'Open in Google Maps', route: 'Directions', copy: 'Copy coordinates', copied: 'Copied',
   download: 'Download the list:', files: {csv: 'table (CSV)', kml: 'Google Earth (KML)', gpx: 'phone GPS (GPX)', html: 'this page (HTML)'},
   meaning: 'The chance: of the places with the same score in Dolj, how many are mounds, drawn on old maps or recognised on the relief.',
@@ -323,6 +354,168 @@ function start() {
     box.scrollBy({top: d.getBoundingClientRect().top - top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   }
 
+  // ── the ground around a place, standing up: it turns with a finger or the mouse ──
+  let stage = null;
+  function makeStage() {
+    const canvas = el('canvas', {tabindex: 0, role: 'img', 'aria-label': TEXT.turn}), gl = canvas.getContext('webgl2');
+    if (!gl) throw new Error('no WebGL 2 here');
+    const HALF = 80, FAR = [-28, 38], rad = Math.PI / 180, program = gl.createProgram();
+    [[gl.VERTEX_SHADER, `#version 300 es
+      in vec3 at;       // metres to the east and north of the place, height
+      in vec3 lie;      // slope to the east and north, height above the ground around as a share of the place's height
+      in vec2 what;     // 0 ground, 1 upper and 2 lower edge of the sides; 1 where nothing was measured
+      uniform mat4 see; uniform float times, low;
+      out vec3 normal; out float height, up, side, gap;
+      void main() {
+        side = step(.5, what.x); gap = what.y; height = at.z; up = lie.z;
+        normal = mix(vec3(-lie.xy * times, 1.), vec3(lie.xy, 0.), side);
+        gl_Position = see * vec4(at.xy, what.x > 1.5 ? low : at.z * times, 1.);
+      }`], [gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float;
+      in vec3 normal; in float height, up, side, gap;
+      uniform vec3 light; uniform float every, lines, tint;
+      out vec4 ink;
+      void main() {
+        float v = height / every, line = 1. - smoothstep(.5, 1.5, abs(fract(v - .5) - .5) / fwidth(v));
+        vec3 ground = mix(vec3(.93, .935, .925), vec3(.62, .16, .49), .85 * tint * smoothstep(.08, 1., up));
+        ground = mix(ground, vec3(.55), .8 * gap) * (1. - .3 * line * lines);
+        float lit = max(dot(normalize(normal), light), 0.);
+        ink = vec4(side > .5 ? vec3(.7, .715, .705) * (.72 + .3 * lit) : ground * (.4 + 1.06 * lit), 1.);
+      }`]].forEach(([kind, text]) => { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(program, s); });
+    gl.linkProgram(program); gl.useProgram(program); gl.enable(gl.DEPTH_TEST);
+    const spot = Object.fromEntries(['see', 'times', 'low', 'light', 'every', 'lines', 'tint'].map(k => [k, gl.getUniformLocation(program, k)]));
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    [['at', 3, 0], ['lie', 3, 12], ['what', 2, 24]].forEach(([k, size, from]) => { const i = gl.getAttribLocation(program, k); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 32, from); });
+
+    const north = el('b', {}, 'N'), times = el('span'), step = el('small'), top = el('span'), title = el('p');
+    const slide = el('input', {type: 'range', min: 1, max: 20, value: 5, on: {input: () => { times.textContent = fill(TEXT.times, {x: slide.value}); draw(); }}});
+    const [curves, tint] = [0, 1].map(() => el('input', {type: 'checkbox', role: 'switch', checked: '', on: {change: () => draw()}}));
+    const icon = d => `<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
+    const larger = el('button', {type: 'button', on: {click: () => whole(!box.classList.contains('whole'))}});
+    const box = el('div', {class: 'stage'}, canvas, north, title, larger,
+      el('div', {class: 'set'}, el('label', {}, times, slide), 
+        el('label', {}, curves, el('span', {}, TEXT.lines, step)), el('label', {}, tint, el('span', {}, TEXT.tint, el('small', {}, '0', el('i'), top)))));
+    let turn, tilt, zoom, count = 0, base = 0, lowest = 0, edge = 0, corners = [], home = null, shown = '', waiting = 0;
+    function whole(yes) {
+      box.classList.toggle('whole', yes);
+      larger.innerHTML = icon(yes ? 'M5 5l12 12M17 5L5 17' : 'M13 4h5v5M9 18H4v-5M18 4l-6 6M4 18l6-6');
+      larger.setAttribute('aria-label', yes ? TEXT.smaller : TEXT.larger);
+      (yes ? app : home).append(box);
+      if (!yes) zoom = 1;
+      draw();
+    }
+    function draw() { waiting = waiting || requestAnimationFrame(paint); }
+    function paint() {
+      waiting = 0;
+      const w = canvas.clientWidth, h = canvas.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2);
+      if (!w || !h || !count) return;
+      if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
+      const f = 1 / Math.tan(14 * rad), x = +slide.value;
+      const [ct, st, cp, sp] = [Math.cos(turn * rad), Math.sin(turn * rad), Math.sin(tilt * rad), Math.cos(tilt * rad)];
+      const X = [ct, -st, 0, 0], Y = [cp * st, cp * ct, sp, -sp * base * x], Z = [-sp * st, -sp * ct, cp, -cp * base * x];
+      const on = (R, c) => R[0] * c[0] + R[1] * c[1] + R[2] * c[2] + R[3];
+      // stand back until the whole block fits, whichever way it is turned, and keep it in the middle
+      let away = 400, middle = 0;
+      for (let i = 0; i < 6; i++) {
+        const seen = corners.map(([a, b, z, foot]) => { const c = [a, b, foot ? lowest * x - 9 : z * x], d = away - on(Z, c); return [Math.abs(on(X, c)) * f * h / w / d, on(Y, c) * f / d]; });
+        const top = Math.max(...seen.map(s => s[1])), foot = Math.min(...seen.map(s => s[1]));
+        middle = (top + foot) / 2; away *= Math.max(...seen.map(s => s[0]), (top - foot) / 2) / .93;
+      }
+      away /= zoom; middle /= zoom; Z[3] -= away;
+      const near = away * .2, far = away * 4;
+      const see = [0, 1, 2, 3].flatMap(j => [f * h / w * X[j], f * Y[j] + middle * Z[j], (far + near) / (near - far) * Z[j] + (j === 3 ? 2 * far * near / (near - far) : 0), -Z[j]]);
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(spot.see, false, see); gl.uniform1f(spot.times, x); gl.uniform1f(spot.low, lowest * x - 9); gl.uniform1f(spot.lines, +curves.checked); gl.uniform1f(spot.tint, +tint.checked);
+      gl.uniform3fv(spot.light, [.612 * (st - ct), .612 * (st + ct), .5]);      // the lamp stays at the viewer's upper left, so turning the ground changes its shadows
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+      const p = [0, 1, 3].map(k => see[k + 4] * (HALF + 8) + see[k + 8] * edge * x + see[k + 12]);
+      north.style.left = (p[0] / p[2] + 1) * w / 2 + 'px'; north.style.top = (1 - p[1] / p[2]) * h / 2 + 'px';
+    }
+    function rise() {
+      const t0 = performance.now(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, of = shown;
+      (function step(now) {
+        if (of !== shown || held.size) return;
+        const t = still ? 1 : Math.min(1, Math.max(0, (now - t0) / 1100)), k = t * t * (3 - 2 * t);
+        turn = FAR[0] * k; tilt = 90 + (FAR[1] - 90) * k; draw();
+        if (t < 1) requestAnimationFrame(step);
+      })(t0);
+    }
+    // one finger or the mouse turns, two fingers or the wheel come closer
+    const held = new Map(), spread = () => { const [a, b] = [...held.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const move = (a, b) => { turn += a; tilt = Math.max(5, Math.min(90, tilt + b)); draw(); }, closer = k => { zoom = Math.max(.7, Math.min(6, zoom * k)); draw(); };
+    canvas.addEventListener('pointerdown', e => { if (e.isPrimary) held.clear(); canvas.setPointerCapture(e.pointerId); held.set(e.pointerId, {x: e.clientX, y: e.clientY}); });
+    canvas.addEventListener('pointermove', e => {
+      const old = held.get(e.pointerId);
+      if (!old) return;
+      const before = held.size === 2 && spread();
+      held.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (before) closer(spread() / before); else if (held.size === 1) move((e.clientX - old.x) * .4, (e.clientY - old.y) * .3);
+    });
+    ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, e => held.delete(e.pointerId)));
+    canvas.addEventListener('wheel', e => { if (e.ctrlKey || box.classList.contains('whole')) { e.preventDefault(); closer(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015))); } }, {passive: false});
+    canvas.addEventListener('keydown', e => { const k = {ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, -4], ArrowDown: [0, 4]}[e.key]; if (k) { e.preventDefault(); move(...k); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('whole')) whole(false); });
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(canvas);
+    canvas.addEventListener('webglcontextlost', () => { box.remove(); home.classList.remove('solid'); stage = null; });      // a phone may take the graphics back: the flat picture returns
+
+    function load(p, {n, z, gap}) {
+      // the ground around: the plane through the ring 45-70 m away
+      let sx = 0, sy = 0, xx = 0, sum = 0, m = 0;
+      const east = j => j + .5 - n / 2, up = i => n / 2 - i - .5;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const x = east(j), y = up(i), r = x * x + y * y, v = z[i * n + j];
+        if (r >= 2025 && r <= 4900) { sx += x * v; sy += y * v; xx += x * x; sum += v; m++; }
+      }
+      sx /= xx; sy /= xx; base = sum / m;
+      const all = [], put = (i, j, kind, ...lie) => all.push(east(j), up(i), z[i * n + j], ...lie, kind, gap[i * n + j]);
+      const tall = Math.max(.4, p.height), v = (i, j) => z[Math.max(0, Math.min(n - 1, i)) * n + Math.max(0, Math.min(n - 1, j))];
+      lowest = Infinity;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        put(i, j, 0, (v(i, j + 1) - v(i, j - 1)) / 2, (v(i - 1, j) - v(i + 1, j)) / 2, (z[i * n + j] - base - sx * east(j) - sy * up(i)) / tall);
+        lowest = Math.min(lowest, z[i * n + j]);
+      }
+      const tri = [], last = n - 1;
+      for (let i = 0; i < last; i++) for (let j = 0; j < last; j++) { const a = i * n + j; tri.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+      [[k => [0, k], 0, 1], [k => [last, k], 0, -1], [k => [k, 0], -1, 0], [k => [k, last], 1, 0]].forEach(([at, a, b]) => {
+        for (let k = 0; k < n; k++) {
+          const o = all.length / 8;
+          put(...at(k), 1, a, b, 0); put(...at(k), 2, a, b, 0);
+          if (k < last) tri.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+        }
+      });
+      edge = z[n / 2]; count = tri.length;
+      corners = [[0, 0], [0, last], [last, 0], [last, last]].flatMap(([i, j]) => [false, true].map(foot => [east(j), up(i), z[i * n + j], foot]));
+      corners.push([0, 0, z[(n + 1) * n / 2], false], [0, HALF + 12, edge, false]);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.STATIC_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tri), gl.STATIC_DRAW);
+      const every = p.height < .8 ? .1 : p.height < 2 ? .2 : .5;
+      gl.uniform1f(spot.every, every); step.textContent = fill(TEXT.step, {d: num(every, 1)}); top.textContent = num(tall, 1) + ' m';
+    }
+    return {show(p, ground, view) {
+      const name = p.e + '_' + p.n, again = name === shown;
+      home = view; shown = name;
+      title.replaceChildren(el('b', {}, p.id + '. '), fill(TEXT.size, {h: num(p.height, 1), w: p.width}));
+      if (!again) { zoom = 1; slide.value = 5; times.textContent = fill(TEXT.times, {x: 5}); load(p, ground); }
+      if (!again || !box.classList.contains('whole')) whole(false);
+      if (!again) rise();
+    }};
+  }
+  const grounds = {};
+  async function stand(p, view) {
+    const name = p.e + '_' + p.n;
+    if (!window.DecompressionStream || saved && !p.block) return;
+    view.classList.add('solid');
+    try {
+      const b = p.block || grounds[name] || (grounds[name] = await call('block', {id: scan.id, e: p.e, n: p.n}));
+      if (!b || b.error) throw new Error(b ? b.error : 'no ground here yet');
+      const packed = Uint8Array.from(atob(b.data), c => c.charCodeAt(0));
+      const d = new Uint16Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+      const n = Math.sqrt(d.length), z = new Float32Array(d.length), gap = new Uint8Array(d.length);
+      for (let i = 0, v = 0; i < d.length; i++) { v = i % n ? v + d[i] & 65535 : d[i]; z[i] = (v & 32767) * b.step; gap[i] = v >> 15; }
+      stage = stage || makeStage();
+      if (view.isConnected && view.closest('details').open) stage.show(p, {n, z, gap}, view);
+    } catch (e) { delete grounds[name]; view.classList.remove('solid'); console.error(e); }      // the flat picture stays in its place
+  }
+
   // a section drawing: all places at the same scale, so a tall mound looks tall and a ploughed one looks flat
   const ACROSS = 148, UP = 8, WIDE = 200;
   function silhouette(p) {
@@ -343,14 +536,14 @@ function start() {
   }
   function row(p) {
     const at = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
-    const d = el('details', {id: 'p' + p.id, name: 'place'});
+    const d = el('details', {id: 'p' + p.id, name: 'place', 'data-at': at});
     const head = el('summary');
     head.innerHTML = `<img alt="" loading="lazy" src="${p.picture}">${silhouette(p)}`;
     const pct = el('div', {class: 'chance'}, p.chance == null ? '' : Math.round(100 * p.chance) + '%', p.chance == null ? null : el('small', {}, TEXT.chance));
     head.append(pct, el('div', {class: 'size'}, el('b', {}, p.id + '. '), fill(TEXT.size, {h: num(p.height, 1), w: p.width})));
     d.append(head);
     d.addEventListener('toggle', () => {
-      if (!d.open) return;
+      if (!d.open || !d.isConnected) return;
       document.querySelectorAll('#list details[open]').forEach(o => { if (o !== d) o.open = false; });
       if (d.children.length === 1) {
         const more = el('div', {class: 'more'});
@@ -362,6 +555,7 @@ function start() {
           el('p', {class: 'go'}, p.lat.toFixed(6) + ', ' + p.lon.toFixed(6)));
         d.append(more);
       }
+      stand(p, d.querySelector('.view'));
       map.setView([p.lat, p.lon], Math.max(map.getZoom(), 17), {animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
       show(d);
     });
@@ -373,13 +567,15 @@ function start() {
     link.textContent = TEXT.copied; setTimeout(() => { link.textContent = TEXT.copy; }, 1500);
   }
   function list() {
-    const open = document.querySelector('#list details[open]'), id = open && open.id, out = [];
+    const open = document.querySelector('#list details[open]'), out = [];
     [['probable', TEXT.headProbable, ''], ['look', TEXT.headLook, ''], ['hillside', TEXT.headHill, TEXT.noteHill]].forEach(([k, head, note]) => {
       if (of(k).length) out.push(el('h2', {}, head), note ? el('p', {}, note) : null, ...of(k).map(row));
     });
     if (scan.progress.state !== 'running') out.push(foot());
     $('list').replaceChildren(...out.filter(Boolean));
-    if (id && $(id)) $(id).open = true;
+    // the same place stays open, though its number may change while the scan goes on
+    const again = open && document.querySelector(`#list details[data-at="${open.dataset.at}"]`);
+    if (again) again.open = true;
   }
   function foot() {
     const f = el('div', {id: 'foot'});

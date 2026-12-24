@@ -98,7 +98,7 @@ class Scan:
     def _finished(self, piece):
         """Nothing left to do for this piece in this run; squares that could not be fetched are tried again once per run."""
         old = self.results.get(piece)
-        return piece in self._fresh or old is not None and not any(s[2] == "failed" for s in old["squares"])
+        return piece in self._fresh or old is not None and "blocks" in old and not any(s[2] == "failed" for s in old["squares"])
 
     def _report(self, step, share):
         """Called along the way: `share` of this step is done. The time since the last call went into the step before."""
@@ -116,7 +116,7 @@ class Scan:
             lon, lat = pictures.to_wgs.transform(p["e"], p["n"])
             p.update(lat=round(lat, 6), lon=round(lon, 6), profile=pictures.profiles(area, p["e"], p["n"]),
                      picture=pictures.data_uri(pictures.close_view(area, p["e"], p["n"])))
-        result = {"places": places, "squares": squares, "relief": None}
+        result = {"places": places, "blocks": [pictures.block(area, p["e"], p["n"]) for p in places], "squares": squares, "relief": None}
         if any(share for _, _, _, share, _ in squares):
             image, bounds = pictures.overlay(area, piece, self.metres)
             _write(self._path(piece, "webp"), image)
@@ -134,6 +134,12 @@ class Scan:
         best = engine.distinct(np.array([(p["e"], p["n"]) for p in found], float), np.array([p["score"] for p in found]))
         out = sorted((found[i] for i in best), key=lambda p: (ORDER[p["kind"]], -p["score"]))
         return [dict(p, id=i) for i, p in enumerate(out, 1)]
+
+    def block(self, e, n):
+        """The ground around one place, for the view in 3D. None in a piece scanned before there was such a view."""
+        with self._lock:
+            results = list(self.results.values())
+        return next((b for r in results for p, b in zip(r["places"], r.get("blocks", ())) if (p["e"], p["n"]) == (e, n)), None)
 
     def ground(self):
         """km2 asked for, scanned, without terrain data and not downloaded, plus the squares that were not scanned."""

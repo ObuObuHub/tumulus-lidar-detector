@@ -6,7 +6,10 @@ its coordinates.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb)
 **Run it in your browser, with nothing to install:** press ▶, tap the map and scan.
+Open a place to turn it in 3D; a higher vertical exaggeration brings out the faint mounds.
 *Test yourself* shows the relief first: mark the mounds you see, then compare.
+
+![A mound opened in the scanner](assets/figs/scanner.jpg)
 
 ![Search, measure, judge](assets/figs/fig1_how_it_works.png)
 

@@ -9,6 +9,7 @@ from . import export, job, pictures
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZES = [1, 2, 3, 5, 10]
 OPEN_BY_ITSELF = 400        # km2: up to here a saved page also carries the relief
+STANDING = 300              # places: up to here it also carries the views in 3D
 
 
 def page(setup):
@@ -25,11 +26,13 @@ def coverage():
 
 def saved_page(scan, text=None):
     """The result as one HTML file: opens anywhere, without the scanner."""
-    ground, relief = scan.ground(), []
+    ground, relief, places = scan.ground(), [], scan.places()
+    if len(places) <= STANDING:
+        places = [dict(p, block=scan.block(p["e"], p["n"])) for p in places]
     if ground["asked"] <= OPEN_BY_ITSELF:
         relief = [[name, bounds, pictures.data_uri(scan.relief(name), "webp")] for name, bounds in scan.reliefs()]
     return page({"mode": "file", "text": text or {}, "result": {
-        "progress": {"state": "done"}, "news": "1", "places": scan.places(), "ground": ground, "reliefs": relief,
+        "progress": {"state": "done"}, "news": "1", "places": places, "ground": ground, "reliefs": relief,
         "outline": pictures.outline(*scan.box)}})
 
 
@@ -43,7 +46,7 @@ class App:
         self._lock = threading.Lock()
 
     def answer(self, name, args):
-        if name not in ("scan", "again", "look", "stop", "relief", "file"):
+        if name not in ("scan", "again", "look", "stop", "relief", "block", "file"):
             raise KeyError(name)
         with self._lock:
             return getattr(self, name)(**args)
@@ -86,6 +89,9 @@ class App:
 
     def relief(self, id, name):
         return {"data": pictures.data_uri(self.scans[id].relief(name), "webp")}
+
+    def block(self, id, e, n):
+        return self.scans[id].block(e, n)
 
     def file(self, id, kind):
         scan = self.scans[id]

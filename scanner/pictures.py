@@ -2,6 +2,7 @@
 import base64
 import io
 import math
+import zlib
 
 import numpy as np
 from PIL import Image
@@ -17,6 +18,7 @@ _from_mercator = Transformer.from_crs(MERCATOR, STEREO70, always_xy=True)
 _mercator_to_wgs = Transformer.from_crs(MERCATOR, WGS84, always_xy=True)
 
 NEAR = 110      # m shown on each side of a place
+BLOCK = 80      # m of ground on each side of a place in the view in 3D
 
 
 def close_view(area, e, n, pixels=300):
@@ -45,6 +47,19 @@ def profiles(area, e, n, half=74, step=2):
         line = a[half - 1:half + 3].mean(0)[1:-1]
         out.append([int(round(100 * v)) for v in line[: len(line) // step * step].reshape(-1, step).mean(1)])
     return out
+
+
+def block(area, e, n):
+    """Heights of 160 x 160 m around a place, for the view in 3D: 1 m cells, in steps above the lowest one.
+
+    Every cell holds the difference from its western neighbour (16 bits), which packs well. The highest bit of the
+    height marks cells where nothing was measured and the height is only filled in.
+    """
+    z = area.window(e, n, BLOCK, 1)
+    gap, z = np.isnan(z), box_mean(fill(z), 1)
+    step = max(0.002, float(np.ptp(z)) / 32767)
+    v = np.rint((z - z.min()) / step).astype(np.uint16) | gap.astype(np.uint16) << 15
+    return {"step": step, "data": base64.b64encode(zlib.compress(np.diff(v, axis=1, prepend=0).astype("<u2").tobytes(), 9)).decode()}
 
 
 def overlay(area, piece, metres=1.5):
