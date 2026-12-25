@@ -39,7 +39,8 @@ The detector generalises well to ploughed land in Romania where it was not train
 Hills, 50 of the 56 places it lists as probable mounds are in the inventory of Niculiță.
 
 For the same number of detections, ADAF (Čož et al. 2026), a public detector trained on Irish and British barrows,
-finds 62 of the 97 mounds of the Jijia Hills and 65 of the 205 farther north; ours finds 69 and 88.
+finds 63 of the 97 mounds of the Jijia Hills, ours 69; farther north, among 177 places each, it finds 73 of the 205 and
+ours 77. Both differences are within chance. ADAF ran with its outline model, pixels of 1 m and our limits on slope and width.
 
 Trained without the worn mounds, our detector finds 4 fewer in the Jijia Hills, which is within chance, 7 fewer farther
 north and 19 fewer in Dolj.
