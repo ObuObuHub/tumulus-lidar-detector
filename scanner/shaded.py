@@ -29,33 +29,46 @@ EDGE = 20037508.342789244   # m: half the width of the Web Mercator map
 
 # lidar: resolution in m of the terrain model shown ("1+5": 1 m, in places 5 m); flat: brightness of level ground;
 # gain: brightness for a slope of 1 towards the light; low: m, shapes lower than this are left out, as most are steps of the
-# terrain model itself; box: west, south, east, north in degrees
-Layer = collections.namedtuple("Layer", "lidar owner name zoom flat gain low box")
+# terrain model itself; search: the least search score of a place, given where the judge of coarse relief weighs it (None: the
+# usual score and judge); box: west, south, east, north in degrees
+Layer = collections.namedtuple("Layer", "lidar owner name zoom flat gain low search box")
 LAYERS = (                  # the finest first; each fills what the ones before it leave empty
-    Layer("1", _LAKI2, "AR", 16, 146.3, 209, 0, (20.67, 45.86, 22.77, 46.70)),
-    Layer("1", _LAKI2, "BH", 16, 146.3, 209, 0, (21.37, 46.36, 22.83, 47.61)),
-    Layer("1", _LAKI2, "HD", 16, 146.3, 209, 0, (22.32, 45.23, 23.60, 46.37)),
-    Layer("1", _LAKI2, "AB", 16, 146.3, 209, 0, (22.66, 45.44, 23.82, 46.59)),
-    Layer("1+5", _ANCPI, "1m", 16, 162, 180, 0.7, (20.27, 44.04, 29.10, 48.60)),
-    Layer("2+5", _ANCPI, "Ro2m", 16, 160, 300, 0.7, (21.75, 43.41, 29.27, 47.80)),
-    Layer("3", _LAKI2, "Banat_3_5_H_tif", 16, 146.3, 209, 0.7, (20.03, 44.29, 23.06, 46.42)),
-    Layer("5", _ANCPI, "Ro5m", 15, 160, 345, 0.7, (19.63, 43.37, 30.37, 48.16)),
+    Layer("1", _LAKI2, "AR", 16, 146.3, 209, 0, None, (20.67, 45.86, 22.77, 46.70)),
+    Layer("1", _LAKI2, "BH", 16, 146.3, 209, 0, None, (21.37, 46.36, 22.83, 47.61)),
+    Layer("1", _LAKI2, "HD", 16, 146.3, 209, 0, None, (22.32, 45.23, 23.60, 46.37)),
+    Layer("1", _LAKI2, "AB", 16, 146.3, 209, 0, None, (22.66, 45.44, 23.82, 46.59)),
+    Layer("1+5", _ANCPI, "1m", 16, 162, 180, 0.7, None, (20.27, 44.04, 29.10, 48.60)),
+    Layer("2+5", _ANCPI, "Ro2m", 16, 160, 300, 0.7, -2, (21.75, 43.41, 29.27, 47.80)),
+    Layer("3", _LAKI2, "Banat_3_5_H_tif", 16, 146.3, 209, 0.7, None, (20.03, 44.29, 23.06, 46.42)),
+    Layer("5", _ANCPI, "Ro5m", 15, 160, 345, 0.7, -0.83, (19.63, 43.37, 30.37, 48.16)),
 )
 HEIGHTS = "0.5"             # LAKI III, whose heights are read from the tiles
-ZONES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resolution.geojson")
+_HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 @functools.lru_cache(1)
 def zones():
     """Resolution of the terrain model over the country, for the map: one outline for each, in degrees."""
-    with open(ZONES) as f:
+    with open(os.path.join(_HERE, "resolution.geojson")) as f:
         return json.load(f)
+
+
+@functools.lru_cache(1)
+def _strips():
+    with open(os.path.join(_HERE, "strips.json")) as f:
+        return {(n, e) for n0, e0, n1, e1 in json.load(f) for n in range(n0, n1 + 1) for e in range(e0, e1 + 1)}
+
+
+def bare(n, e):
+    """Is this square kilometre one of those that LAKI III was published without? They are straight strips, 900 m wide, across the
+    survey and squares along its border."""
+    return (n, e) in _strips()
 
 
 def zone(lat, lon):
     """Resolution of the terrain model at a point; None outside Romania."""
     from .record import within
-    for f in zones()["features"]:
+    for f in reversed(zones()["features"]):              # the strips without heights lie over the zone of LAKI III
         if sum(within(np.array(ring), lon, lat) for part in f["geometry"]["coordinates"] for ring in part) % 2:
             return f["properties"]["lidar"]
     return None

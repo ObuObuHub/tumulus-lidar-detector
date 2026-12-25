@@ -34,8 +34,8 @@ class Area:
         return self.x0, self.y1 - height, self.x0 + width, self.y1
 
     def beyond(self, published):
-        """2 m cells that lie outside the published heights: square kilometres without a tile, and the empty part of the tiles
-        along the border of the survey. Gaps inside the survey, such as lakes, stay gaps."""
+        """2 m cells that lie outside the published heights: square kilometres that have none, and the empty part of the tiles
+        next to them. Other gaps, such as lakes, stay gaps."""
         h, w = self.two.shape
         rows, cols = (h + 9) // 10, (w + 9) // 10                    # in blocks of 20 m
         gap = np.pad(np.isnan(self.two), ((0, 10 * rows - h), (0, 10 * cols - w)), constant_values=True).reshape(rows, 10, cols, 10).mean((1, 3)) > 0.5

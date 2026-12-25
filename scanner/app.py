@@ -100,7 +100,8 @@ class App:
         for e, n in itertools.product(np.linspace(west, east, 9)[1:-1], np.linspace(south, north, 9)[1:-1]):
             if not commune or record.inside(commune.rings, e, n):
                 lon, lat = pictures.to_wgs.transform(e, n)
-                seen[shaded.HEIGHTS if self.tiles.exists(int(n // 1000), int(e // 1000)) else shaded.zone(lat, lon)] += 1
+                square = int(n // 1000), int(e // 1000)
+                seen[shaded.HEIGHTS if self.tiles.exists(*square) and not shaded.bare(*square) else shaded.zone(lat, lon)] += 1
         return [cell for cell, _ in seen.most_common() if cell]
 
     def area(self, lat, lon, km):

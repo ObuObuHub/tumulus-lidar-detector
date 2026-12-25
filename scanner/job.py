@@ -11,7 +11,7 @@ from . import engine, geotiff, own, pictures, record, shaded
 from .relief import MARGIN
 
 ORDER = {"probable": 0, "look": 1, "hillside": 2}
-CONTENT = 4         # what a finished piece holds; pieces kept from an earlier version of the scanner are scanned again
+CONTENT = 5         # what a finished piece holds; pieces kept from an earlier version of the scanner are scanned again
 STEPS = {"terrain": 0.35, "search": 0.5, "measure": 0.15}       # steps of the work on a piece and their share of the bar
 
 

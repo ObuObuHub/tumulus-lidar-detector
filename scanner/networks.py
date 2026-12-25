@@ -1,4 +1,5 @@
-"""The two small neural networks of the scanner and the file that holds everything the model has learned."""
+"""The two small neural networks of the scanner and the files that hold everything the model has learned."""
+import json
 import os
 
 import numpy as np
@@ -6,7 +7,9 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model.pt")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL = os.path.join(_HERE, "model.pt")
+COARSE = os.path.join(_HERE, "coarse.json")     # the judge of coarse relief: learned from the same places, measured at 5 m
 
 
 class SearchNet(nn.Module):
@@ -66,7 +69,7 @@ def channels_of_map(z):
 
 
 class Model:
-    """Everything learned, read from one file: networks, reference shapes, judge."""
+    """Everything learned: networks, reference shapes, judges."""
 
     def __init__(self, path=MODEL, where=None):
         self.device = where or device()
@@ -74,6 +77,8 @@ class Model:
         self.version = data["version"]
         self.regions = data["regions"]
         self.judges = [{k: v.numpy() for k, v in j.items()} for j in data["judges"]]
+        with open(COARSE) as f:
+            self.coarse = {k: np.array(v) for k, v in json.load(f).items()}
         self.shapes = {k: v.numpy() for k, v in data["shapes"].items()}
         self.chance = data["chance"]
         self.limits = data["limits"]

@@ -57,34 +57,35 @@ on no map and not in RAN; a few of these are a building, hedges or banks.
 ## The rest of Romania
 
 The scanner reads published heights in four counties only: Dolj, Gorj, Mehedinți and Caraș-Severin (LAKI III, 0.5 m). For the
-rest of the country it reads RO-LiDAR GeoQuickView (Hegyi 2026), which shows the terrain models of ANCPI as relief lit from the
-north-west. The brightness of a point gives the slope of the ground towards the light, and the heights are worked back from the
-slopes; shapes wider than some 300 m come from a public elevation model with 30 m cells. These heights are approximate, as a
-rule too low: at 5 m, about 0.6 of those measured at 0.5 m.
+rest of the country, and for the strips 900 m wide that LAKI III was published without, it reads RO-LiDAR GeoQuickView (Hegyi
+2026), which shows the terrain models of ANCPI as relief lit from the north-west. The brightness of a point gives the slope of
+the ground towards the light, and the heights are worked back from the slopes; shapes wider than some 300 m come from a public
+elevation model with 30 m cells. These heights are approximate, as a rule too low: at 5 m, about 0.6 of those measured at 0.5 m.
+
+A coarse terrain model has a grain of its own, which the classification learned at 0.5 m takes for low mounds. At 2 m and 5 m
+the places are therefore classified with weights learned again, from 424 of the training mounds and 3,820 other shapes as they
+appear in the 5 m pictures. None of the mounds of Dolj in Table 2 was among them.
 
 | LiDAR resolution | Part of Romania | Mounds of | Found | A place listed where there is no mound | The same mounds in the original heights |
 |---|---|---|---|---|---|
 | 1 m | 11% | Dolj | 81 of 98 (83%) | 1 of 97 | 79 of 98 |
 | 1 m, in places 5 m | 15% | Jijia Hills | 39 of 82 (48%) | 0 of 82 | 64 of 82 |
-| 2 m, in places 5 m | 21% | Dolj | 14 of 31 (45%) | 1 of 31 | 28 of 31 |
+| 2 m, in places 5 m | 22% | Dolj | 20 of 31 (65%) | 1 of 31 | 28 of 31 |
 | 3 m | 3% | not tested | | | |
-| 5 m | 38% | Dolj | 73 of 131 (56%) | 18 of 131 | 98 of 131 |
+| 5 m | 38% | Dolj | 62 of 131 (47%) | 6 of 131 | 98 of 131 |
 
 **Table 2.** Mounds 1 m or higher today, found in shaded pictures at each resolution and in the original heights (0.5 m in Dolj,
-5 m in the Jijia Hills); 95% confidence intervals 74–89%, 37–58%, 29–62% and 47–64%. The mounds are some of those in Table 1,
+5 m in the Jijia Hills); 95% confidence intervals 74–89%, 37–58%, 47–79% and 39–56%. The mounds are some of those in Table 1,
 taken at random where not all were used. "Where there is no mound" are the same points moved by 300–800 m, away from any mapped
 mound. The pictures of Dolj used for 1 m are drawn from the 0.5 m model in the same way as those of the 1 m counties.
 
-At 5 m some of the matches are therefore due to chance; without them the scanner finds about half of the mounds (49%).
-
-Outside the four counties the scanner was also tried at 530 points of the national register. It lists a place within 100 m of
-92 of them (17%), against 9 of 531 points moved by 300–800 m. At most of the registered points the relief shows no mound: many
+Outside the four counties the scanner was also tried at 679 points of the national register. It lists a place within 100 m of
+121 of them (18%), against 7 of 681 points moved by 300–800 m. At most of the registered points the relief shows no mound: many
 are levelled, and some lie 100–200 m from the registered position.
 
-In a coarse terrain model, the steps of the model itself look like low mounds. Except at 0.5 m and 1 m, places that read lower
-than 0.7 m, about 1 m in reality, are therefore left out. Even so, on 72 km² of plain chosen at random the scanner lists 65
-places at 5 m, against 21 at 0.5 m. Seen one by one, about one in five of those at 5 m has the shape of a mound; the rest are
-steps of the model, roads and banks.
+Except at 0.5 m and 1 m, places that read lower than 0.7 m, about 1 m in reality, are left out. Even so, on 72 km² of plain
+chosen at random the scanner lists 41 places at 5 m, against 21 at 0.5 m. Seen one by one, about one in four of those at 5 m has
+the shape of a mound; the rest are steps of the terrain model, roads and banks.
 
 ## Limits
 

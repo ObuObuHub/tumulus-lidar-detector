@@ -29,7 +29,7 @@ def read(piece, tiles, report=lambda step, share: None):
     loaded, failed = tiles.load(Area.tiles_needed(*piece), lambda done, total: report("terrain", done / total))
     area, squares, lost = Area(loaded, *piece), [], False
     if tiles.pictures:
-        beyond = area.beyond(tiles.exists)
+        beyond = area.beyond(lambda n, e: tiles.exists(n, e) and not shaded.bare(n, e))
         if beyond.any():
             try:
                 z, _, layer = tiles.pictures.relief(*area.extent, lambda share: report("terrain", share))
@@ -41,7 +41,8 @@ def read(piece, tiles, report=lambda step, share: None):
         for e in range(west // 1000, (east - 1) // 1000 + 1):
             box = max(west, e * 1000), max(south, n * 1000), min(east, e * 1000 + 1000), min(north, n * 1000 + 1000)
             share = area.measured(*box)
-            state = "failed" if (n, e) in failed or lost and (n, e) not in loaded else "scanned" if (n, e) in loaded or share else "outside"
+            empty = (n, e) not in loaded or shaded.bare(n, e)
+            state = "failed" if (n, e) in failed or lost and empty else "scanned" if (n, e) in loaded or share else "outside"
             squares.append([n, e, state, round(share, 3), (box[2] - box[0]) * (box[3] - box[1]) / 1e6, lidar(area, *box)])
     return area, squares
 
@@ -52,10 +53,10 @@ def lidar(area, west, south, east, north):
     return shaded.HEIGHTS if source < 0 else shaded.LAYERS[source].lidar
 
 
-def lowest(area, e, n):
-    """Height, in m, below which a place is left out; none where the heights themselves are published."""
-    source = area.source(*(int(v) for v in (e - 20, n - 20, e + 20, n + 20)))
-    return shaded.LAYERS[source].low if source >= 0 else -np.inf
+def layers(area, places):
+    """The picture layer each place was read from; None where the heights themselves are published."""
+    numbers = [area.source(*(int(v) for v in (e - 20, n - 20, e + 20, n + 20))) for e, n in places]
+    return [shaded.LAYERS[i] if i >= 0 else None for i in numbers]
 
 
 def find(area, piece, model, report=lambda step, share: None):
@@ -68,15 +69,17 @@ def find(area, piece, model, report=lambda step, share: None):
     xy = search.propose(area, model, version, lambda share: report("search", 0.65 * share))
     xy = xy[_inside(xy, west - TWINS, south - TWINS, east + TWINS, north + TWINS)]
     first = search.look_closer(area, xy, model, version, lambda share: report("search", 0.65 + 0.35 * share))
-    good = first >= model.limits["propose"]
+    good = first >= [model.limits["propose"] if y is None or y.search is None else y.search for y in layers(area, xy)]
     xy, first = xy[good], first[good]
     xy = xy[distinct(xy, first)]
     report("measure", 0)
     x = assess(area, xy, model, version, lambda share: report("measure", share))
-    score = judge.score(x, model.judges[version]) if len(x) else np.zeros(0)
+    read = layers(area, xy)
+    coarse = np.array([y is not None and y.search is not None for y in read], bool)
+    score = np.where(coarse, judge.score(x, model.coarse), judge.score(x, model.judges[version])) if len(x) else np.zeros(0)
     ok = np.isfinite(score) & ~judge.has_gaps(x) & (score >= model.limits["look"])
     ok &= x[:, measure.NAMES.index("width")] >= model.limits["narrow"]
-    ok &= ~(np.round(x[:, measure.NAMES.index("height")], 1) < [lowest(area, *p) for p in xy])
+    ok &= ~(np.round(x[:, measure.NAMES.index("height")], 1) < [-np.inf if y is None else y.low for y in read])
     xy, x, score = xy[ok], x[ok], score[ok]
     keep = [i for i in mounds(area, xy, distinct(xy, score)) if _inside(xy[i:i + 1], *piece)[0]]
     return [judge.place(*xy[i], x[i], float(score[i]), model) for i in keep]
