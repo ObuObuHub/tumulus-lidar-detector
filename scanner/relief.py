@@ -25,6 +25,56 @@ class Area:
             _paste(self.one, t.one, top, left)
             _paste(self.two, t.two, top // 2, left // 2)
             _paste(self.part, 1.0 if t.valid is None else t.valid / 4, top, left, 1000)
+        self.layer = None                        # number of the picture layer each 2 m cell comes from, -1 = heights; set by complete()
+
+    @property
+    def extent(self):
+        """The rectangle with its margin."""
+        height, width = self.one.shape
+        return self.x0, self.y1 - height, self.x0 + width, self.y1
+
+    def beyond(self, published):
+        """2 m cells that lie outside the published heights: square kilometres without a tile, and the empty part of the tiles
+        along the border of the survey. Gaps inside the survey, such as lakes, stay gaps."""
+        h, w = self.two.shape
+        rows, cols = (h + 9) // 10, (w + 9) // 10                    # in blocks of 20 m
+        gap = np.pad(np.isnan(self.two), ((0, 10 * rows - h), (0, 10 * cols - w)), constant_values=True).reshape(rows, 10, cols, 10).mean((1, 3)) > 0.5
+        out, (west, south, east, north) = np.zeros((rows, cols), bool), self.extent
+        for n in range(south // 1000, (north - 1) // 1000 + 1):
+            for e in range(west // 1000, (east - 1) // 1000 + 1):
+                if not all(published(n + a, e + b) for a in (0, -1, 1) for b in (0, -1, 1)):
+                    _paste(out, True, (self.y1 - (n + 1) * 1000) // 20, (e * 1000 - self.x0) // 20, 50)
+        out &= gap
+        while True:                                                  # from there on, through everything empty
+            wider = _spread(out) & gap
+            if (wider == out).all():
+                break
+            out = wider
+        return np.repeat(np.repeat(_spread(out), 10, 0), 10, 1)[:h, :w] & np.isnan(self.two)
+
+    def complete(self, z, layer, beyond):
+        """Take the relief worked back from pictures (see shaded.py) where no heights are published.
+
+        Along the border the pictures are raised or lowered to meet the heights, so that no step shows between them.
+        """
+        new = beyond & np.isnan(self.two) & np.isfinite(z)
+        if not new.any():
+            return
+        both = np.isfinite(self.two) & np.isfinite(z)
+        if both.any():
+            z = z + box_mean(box_mean(fill(np.where(both, self.two - z, np.nan)), 12), 12)
+        one = enlarge(np.where(np.isfinite(z), z, 0).astype(np.float32))
+        self.two = np.where(new, z, self.two).astype(np.float32)
+        new1 = np.repeat(np.repeat(new, 2, 0), 2, 1) & (self.part == 0)
+        self.one[new1], self.part[new1] = one[new1], 1.0
+        self.layer = np.where(new, layer, -1).astype(np.int8)
+
+    def source(self, west, south, east, north):
+        """Number of the picture layer most of a rectangle was read from; -1 for heights."""
+        if self.layer is None:
+            return -1
+        a = self.layer[(self.y1 - north) // 2:(self.y1 - south + 1) // 2, (west - self.x0) // 2:(east - self.x0 + 1) // 2]
+        return int(np.bincount(a.ravel() + 1).argmax()) - 1
 
     @staticmethod
     def tiles_needed(west, south, east, north, margin=MARGIN):
@@ -72,6 +122,13 @@ class Area:
         return float(a.mean()) if a.size else 0.0
 
 
+def _spread(m):
+    """The marked cells and their eight neighbours."""
+    m = np.pad(m, 1)
+    m = m[:, :-2] | m[:, 1:-1] | m[:, 2:]
+    return m[:-2] | m[1:-1] | m[2:]
+
+
 def _paste(grid, tile, top, left, size=None):
     size = size or len(tile)
     r0, r1, c0, c1 = max(0, top), min(grid.shape[0], top + size), max(0, left), min(grid.shape[1], left + size)
@@ -95,6 +152,16 @@ def pair(one, part):
     share = part.reshape(n, 2, n, 2).sum((1, 3))
     total = (np.where(part > 0, np.nan_to_num(one), 0) * part).reshape(n, 2, n, 2).sum((1, 3))
     return np.where(share > 0, total / np.maximum(share, 1e-6), np.nan).astype(np.float32)
+
+
+def enlarge(z):
+    """2 m cells -> 1 m cells, a quarter of the way to the neighbour."""
+    z = np.pad(z, 1, mode="edge")
+    for _ in range(2):
+        near, far = np.repeat(z[1:-1], 2, 0), np.empty((2 * (len(z) - 2), z.shape[1]), np.float32)
+        far[::2], far[1::2] = z[:-2], z[2:]
+        z = np.where(np.isfinite(far), 0.75 * near + 0.25 * far, near).T
+    return z.astype(np.float32)
 
 
 _discs = {}

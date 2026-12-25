@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-from . import app, export, job, own, pictures, record
+from . import app, export, job, own, pictures, record, shaded
 from .networks import Model
 from .tiles import Tiles
 
@@ -111,12 +111,14 @@ def main():
     places, ground = scan.places(), scan.ground()
     for kind in export.FORMATS:
         export.write(places, kind, os.path.join(folder, f"mounds.{kind}"))
-    if not mine:
+    if any(cell == shaded.HEIGHTS for cell, _ in ground["lidar"]):
         scan.terrain(os.path.join(folder, "terrain.tif"))
     with open(os.path.join(folder, "mounds.html"), "w", encoding="utf-8") as f:
         f.write(app.saved_page(os.path.basename(folder), scan, text))
     n = {k: sum(q["kind"] == k for q in places) for k in job.ORDER}
     print(f"{n['probable']} probable mounds, {n['look']} worth a second look, {n['hillside']} on hillsides")
+    if ground["lidar"]:
+        print("LiDAR: " + "; ".join(f"{export.resolution(cell)} on {km2:.1f} km2" for cell, km2 in ground["lidar"]))
     if ground["nodata"] >= 0.05:
         print(f"NOT scanned, no terrain data: {ground['nodata']:.1f} of {ground['asked']:.0f} km2")
     if ground["failed"]:

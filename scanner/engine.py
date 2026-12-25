@@ -1,8 +1,9 @@
 """The whole chain on one piece of terrain: propose places, measure them, judge them."""
 import numpy as np
 
-from . import judge, measure, search
+from . import judge, measure, search, shaded
 from .relief import Area, box_mean, fill
+from .tiles import DownloadError
 
 PIECE = 5000    # m: large areas are scanned in squares cut along a fixed grid, so any request gives the same places
 BESIDE = 30     # m: proposals this close together are the same place
@@ -18,20 +19,43 @@ def pieces(west, south, east, north):
 
 
 def read(piece, tiles, report=lambda step, share: None):
-    """Terrain of one piece and the state of its square kilometres.
+    """Terrain of one piece and the state of its square kilometres: heights where they are published, elsewhere the relief worked
+    back from pictures.
 
-    A square is [north km, east km, state, measured share, km2 inside the piece], where state is "scanned", "outside"
-    (the national model has no terrain there) or "failed" (it has, but it could not be fetched).
+    A square is [north km, east km, state, measured share, km2 inside the piece, resolution of the terrain model in m], where
+    state is "scanned", "outside" (there is no terrain there) or "failed" (there is, but it could not be fetched).
     """
     west, south, east, north = piece
     loaded, failed = tiles.load(Area.tiles_needed(*piece), lambda done, total: report("terrain", done / total))
-    area, squares = Area(loaded, *piece), []
+    area, squares, lost = Area(loaded, *piece), [], False
+    if tiles.pictures:
+        beyond = area.beyond(tiles.exists)
+        if beyond.any():
+            try:
+                z, _, layer = tiles.pictures.relief(*area.extent, lambda share: report("terrain", share))
+                area.complete(z, layer, beyond)
+            except DownloadError as e:
+                print(e, flush=True)
+                lost = True
     for n in range(south // 1000, (north - 1) // 1000 + 1):
         for e in range(west // 1000, (east - 1) // 1000 + 1):
             box = max(west, e * 1000), max(south, n * 1000), min(east, e * 1000 + 1000), min(north, n * 1000 + 1000)
-            state = "failed" if (n, e) in failed else "scanned" if (n, e) in loaded else "outside"
-            squares.append([n, e, state, round(area.measured(*box), 3), (box[2] - box[0]) * (box[3] - box[1]) / 1e6])
+            share = area.measured(*box)
+            state = "failed" if (n, e) in failed or lost and (n, e) not in loaded else "scanned" if (n, e) in loaded or share else "outside"
+            squares.append([n, e, state, round(share, 3), (box[2] - box[0]) * (box[3] - box[1]) / 1e6, lidar(area, *box)])
     return area, squares
+
+
+def lidar(area, west, south, east, north):
+    """Resolution of the terrain model that a rectangle was read from."""
+    source = area.source(west, south, east, north)
+    return shaded.HEIGHTS if source < 0 else shaded.LAYERS[source].lidar
+
+
+def lowest(area, e, n):
+    """Height, in m, below which a place is left out; none where the heights themselves are published."""
+    source = area.source(*(int(v) for v in (e - 20, n - 20, e + 20, n + 20)))
+    return shaded.LAYERS[source].low if source >= 0 else -np.inf
 
 
 def find(area, piece, model, report=lambda step, share: None):
@@ -52,6 +76,7 @@ def find(area, piece, model, report=lambda step, share: None):
     score = judge.score(x, model.judges[version]) if len(x) else np.zeros(0)
     ok = np.isfinite(score) & ~judge.has_gaps(x) & (score >= model.limits["look"])
     ok &= x[:, measure.NAMES.index("width")] >= model.limits["narrow"]
+    ok &= ~(np.round(x[:, measure.NAMES.index("height")], 1) < [lowest(area, *p) for p in xy])
     xy, x, score = xy[ok], x[ok], score[ok]
     keep = [i for i in mounds(area, xy, distinct(xy, score)) if _inside(xy[i:i + 1], *piece)[0]]
     return [judge.place(*xy[i], x[i], float(score[i]), model) for i in keep]

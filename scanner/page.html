@@ -40,6 +40,10 @@
 .mk { overflow: visible; }
 .mk svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .mk span { position: absolute; left: 27px; top: 1px; white-space: nowrap; font: 600 16px/1.4 "Barlow Semi Condensed", system-ui, sans-serif; color: #5b1d0c; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+#zones { z-index: 250; mix-blend-mode: multiply; opacity: .5; }
+#key { display: grid; gap: 2px; padding: 8px 12px; border-radius: 4px; background: rgba(255,255,255,.92); font-size: 14px; line-height: 1.3; }
+#key b { font-weight: 600; }
+#key i { display: inline-block; width: 18px; height: 11px; margin-right: 8px; opacity: .75; }
 .near .mk svg { display: none; }
 .near .mk span { left: calc(20px + var(--r, 12px)); }
 .leaflet-container .leaflet-control-attribution { font-size: 11px; }
@@ -141,12 +145,14 @@ const SETUP = /*SETUP*/, saved = SETUP.mode === 'file';
 const TEXT = Object.assign({
   locale: 'en-GB', title: 'Mound scanner',
   placeholder: 'Village, town or coordinates', find: 'Search', extent: 'Size of the area', square: '{k} × {k} km', whole: 'Whole commune', wholeKm: 'whole commune, {a} km²', scan: 'Scan', stop: 'Stop', resume: 'Continue', fresh: 'New scan', download: 'Download',
-  start: 'Tap the map inside the green line or search for a village, then press Scan.', example: 'Show me an example', own: 'Scan my own terrain model', earlier: 'Earlier scans',
+  start: 'Tap the map or search for a village, then press Scan.', example: 'Show me an example', own: 'Scan my own terrain model', earlier: 'Earlier scans',
   reading: 'Reading {name}', cutting: 'Preparing the terrain', guessed: 'The file does not name its coordinate system, so it was read as Stereo 70.', abroad: 'The scanner was made for the plains of Romania. In other countries it has missed most mounds.', rough: 'With cells of {cell} m more of the places found are not mounds, and heights can be 0.3 m off.', problems: {}, cover: '{a} km²',
   picked: 'Ready to scan {place}: {size}, {time}.', here: 'this place', under: 'less than a minute', minutes: 'about {m} min', hours: 'about {h} hours',
   faster: 'A graphics card makes it ten times faster: in the menu, Runtime, Change runtime type, T4 GPU.',
   searching: 'Searching for {q}…', notFound: 'No place called “{q}” was found in Romania. Try another spelling or tap the map.', searchDown: 'The place search is not answering. Tap the map instead.',
-  outside: 'There is no terrain data here. Choose a place inside the green line.',
+  outside: 'There is no terrain data outside Romania.',
+  lidar: 'LiDAR resolution', cell: '{a} m', cells: '{a} m, in places {b} m', rounded: 'heights approximate',
+  low: 'Mounds lower than about 1 m are not listed at this resolution.', lowOnly: 'Mounds lower than about 1 m are listed only where it is {a}.',
   terrain: 'Reading the terrain', search: 'Looking for mounds', measure: 'Measuring the places found', left: '{time} left',
   probable1: '1 probable mound', probableN: '{n} probable mounds', look1: '1 place worth a second look', lookN: '{n} places worth a second look',
   hill1: '1 place on a hillside, where the scanner was not tested', hillN: '{n} places on hillsides, where the scanner was not tested',
@@ -158,7 +164,7 @@ const TEXT = Object.assign({
   maps: 'Open in Google Maps', turn: 'The mound in 3D', times: 'vertical exaggeration × {x}', larger: 'Open large', smaller: 'Close', picture: 'Save as picture', noMap: 'This picture could not be loaded.', flat: 'This browser cannot draw the mound in 3D.',
   winds: 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW', step: 'contour interval {d} m', soft: 'furrows softened', profile: 'profile: vertical exaggeration × {x}', lit: 'light from {d}',
   legend: 'solid ring: probable mound · dashed ring: worth a second look or on a hillside',
-  terrainFile: 'Terrain model for QGIS (GeoTIFF)', about: 'How it works and how to cite it', proof: 'Shape is not proof: only a field visit confirms a mound.', ground: 'Terrain: © ANCPI, LAKI III', theirs: 'Terrain: {name}'
+  terrainFile: 'Terrain model for QGIS (GeoTIFF)', about: 'How it works and how to cite it', proof: 'Shape is not proof: only a field visit confirms a mound.', ground: 'Terrain: © ANCPI, LAKI III', pictured: 'Terrain: RO-LiDAR GeoQuickView (A. Hegyi), data © ANCPI', theirs: 'Terrain: {name}'
 }, SETUP.text || {});
 const HOME = 'https://github.com/ObuObuHub/tumulus-lidar-detector';
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
@@ -211,7 +217,13 @@ function start() {
   const layer = t => L.tileLayer(t.address('{z}', '{x}', '{y}'), {attribution: t.credit, maxZoom: 19, maxNativeZoom: t.deepest, zIndex: 2});
   const ground = {relief: L.layerGroup([], {attribution: TEXT.ground}), sat: layer(TILES.sat), old: layer(TILES.old)};
   const [done, holes, rings, marks] = [0, 0, 0, 0].map(() => L.layerGroup().addTo(map));
-  if (SETUP.coverage) L.geoJSON(SETUP.coverage, {interactive: false, style: {color: '#2f7d4a', weight: 2, fill: false}}).addTo(map);
+  // how fine the terrain model is, over the whole country: shown while the ground is being chosen
+  const FINE = [['0.5', '#27408b'], ['1', '#1f7a8c'], ['1+5', '#3fa07c'], ['2+5', '#9cc653'], ['3', '#e6cf4a'], ['5', '#e9b98f']], HEIGHTS = '0.5', SHARP = ['0.5', '1'];
+  const resolution = c => { const [a, b] = c.split('+').map(m => num(+m, m % 1 ? 1 : 0)); return fill(b ? TEXT.cells : TEXT.cell, {a, b}); };
+  const unlisted = from => { const sharp = from.filter(c => SHARP.includes(c)); return sharp.length === from.length ? '' : sharp.length ? fill(TEXT.lowOnly, {a: sharp.map(resolution).join('; ')}) : TEXT.low; };
+  const zones = L.geoJSON(SETUP.zones || {type: 'FeatureCollection', features: []}, {interactive: false, pane: Object.assign(map.createPane('zones'), {id: 'zones'}) && 'zones', style: f => ({stroke: false, fillColor: new Map(FINE).get(f.properties.lidar), fillOpacity: 1})});
+  const key = L.control({position: 'bottomleft'});
+  key.onAdd = () => el('div', {id: 'key'}, el('b', {}, TEXT.lidar), ...FINE.map(([c, ink]) => el('span', {}, el('i', {style: 'background:' + ink}), resolution(c))));
   L.control.zoom({position: 'bottomright', zoomInTitle: '', zoomOutTitle: ''}).addTo(map);
   L.control.scale({imperial: false, position: 'topleft'}).addTo(map);
   map.attributionControl.setPrefix(false);
@@ -251,15 +263,24 @@ function start() {
     if (frame) frame.remove();
     frame = points && L.polygon(points, {color: '#1f282d', weight: 2, dashArray: '6 5', fill: false, interactive: false}).addTo(map);
   }
+  // the colours of the resolution belong to the map of the country; closer, the words beside the map tell it
+  function tint() {
+    const on = state === 'choose' && map.getZoom() < 11;
+    if (on !== map.hasLayer(zones)) on ? (zones.addTo(map), key.addTo(map)) : (zones.remove(), key.remove());
+  }
   function phase(to) {
     state = to;
     $('bar').hidden = to !== 'choose'; $('head').hidden = $('views').hidden = to === 'choose'; $('go').disabled = !centre && !mine; $('size').hidden = !!mine;
     $('map').classList.toggle('pick', to === 'choose');
+    tint();
     if (to === 'choose') return;
-    $('head').replaceChildren(el('div', {}, el('b', {}, scan.name || TEXT.title), el('span', {}, extent(scan) + (saved ? ', ' + day(SETUP.when) : ''))), el('div', {class: 'acts'},
+    $('head').replaceChildren(el('div', {}, el('b', {}, scan.name || TEXT.title), about), el('div', {class: 'acts'},
       ...saved ? [] : to === 'running' ? [button(TEXT.stop, e => { e.target.disabled = true; call('stop', {id: scan.id}).catch(() => trouble(TEXT.lost)); })]
         : [scan.places.length ? button(TEXT.download, e => pack(e.target), {class: 'main'}) : null, button(TEXT.fresh, choose)].filter(Boolean)));
   }
+  // the size of the scan, its day and how fine its terrain model is
+  const about = el('span'), read = s => s.ground ? s.ground.lidar.map(([c]) => c) : [], pictured = c => c && c !== HEIGHTS;
+  const describe = () => { about.textContent = [extent(scan), saved && day(SETUP.when), read(scan).length && 'LiDAR ' + read(scan).map(resolution).join('; ')].filter(Boolean).join(' · '); };
   function wipe() {
     [ground.relief, done, holes, rings, marks].forEach(g => g.clearLayers());
     if (stage) stage.leave();
@@ -271,7 +292,7 @@ function start() {
     const near = scan && !scan.own && frame.getBounds();
     wipe(); centre = mine = null; name = ''; $('place').value = ''; draw(null); Object.values(ground).forEach(l => l.remove()); phase('choose');
     say(el('p', {}, TEXT.start), el('p', {}, link(TEXT.example, () => { centre = L.latLng(44.0512, 23.5220); name = ''; run(); })));
-    near ? reach(near, 12.5) : map.fitBounds(L.geoJSON(SETUP.coverage).getBounds());
+    near ? reach(near, 12.5) : map.fitBounds(zones.getBounds());
     const made = await call('earlier').catch(() => []);                             // the next step will say that nothing answers
     if (state !== 'choose' || !made.length) return;
     made.forEach(s => s.outline.forEach(r => L.polygon(r, {color: '#a63d22', weight: 1.5, fillOpacity: .06, interactive: false}).addTo(done)));
@@ -297,7 +318,7 @@ function start() {
     if (r.error) { if (r.error === 'outside') centre = null; phase('choose'); return say(alarm(r.error === 'outside' ? TEXT.outside : TEXT.lost)); }
     if (km === 'commune') { draw(r.outline); reach(frame.getBounds(), 13.5); }
     say(el('p', {}, fill(TEXT.picked, {place: km === 'commune' ? r.name : name || r.name || TEXT.here, size: extent({km: km === 'commune' ? null : km, km2: r.km2}), time: lasting(r.minutes)})),
-      SETUP.mode === 'colab' && SETUP.slow && r.minutes > 3 ? el('p', {}, TEXT.faster) : null);
+      r.lidar.length ? el('p', {}, TEXT.lidar + ': ' + r.lidar.map(resolution).join('; ') + '. ' + unlisted(r.lidar)) : null, SETUP.mode === 'colab' && SETUP.slow && r.minutes > 3 ? el('p', {}, TEXT.faster) : null);
   }
   // a terrain model of the user's own: handed over in parts, cut into tiles, then scanned like any other ground
   async function bring(files) {
@@ -363,8 +384,12 @@ function start() {
   }
   // whose terrain it is, and whether there is an old map of it
   function dress() {
-    TILES.relief.credit = ground.relief.options.attribution = scan.own ? fill(TEXT.theirs, {name: scan.name}) : TEXT.ground;
-    $('views').lastChild.hidden = !scan.romania;
+    const from = read(scan), credit = scan.own ? fill(TEXT.theirs, {name: scan.name}) : [from.includes(HEIGHTS) || !from.length ? TEXT.ground : null, from.some(pictured) ? TEXT.pictured : null].filter(Boolean).join(' · ');
+    $('views').lastChild.hidden = !scan.romania; describe();
+    if (credit === TILES.relief.credit) return;
+    const worn = map.hasLayer(ground.relief);
+    ground.relief.remove(); TILES.relief.credit = ground.relief.options.attribution = credit;
+    if (worn) ground.relief.addTo(map);
   }
   async function follow(own, misses = 0) {
     if (state !== 'running') phase('running');
@@ -391,7 +416,7 @@ function start() {
     scan.news = r.news; scan.ground = r.ground; scan.asked = r.asked; scan.reliefs.push(...r.reliefs);
     holes.clearLayers();
     r.ground.missing.forEach(m => L.polygon(m.outline, {interactive: false, stroke: false, fillColor: m.state === 'failed' ? '#a3123a' : '#56626a', fillOpacity: .28}).addTo(holes));
-    lay(); pin(); list();
+    dress(); lay(); pin(); list();
   }
   // the pictures of the relief
   function photo(own, [file, , data]) {
@@ -412,9 +437,9 @@ function start() {
     if (p.state === 'error') return say(alarm(fill(TEXT.broke, {e: p.error})), acts(TEXT.again));
     if (p.state === 'stopped') missed.push(el('p', {}, TEXT.partly), saved ? null : acts(TEXT.resume));
     else {
-      if (!scan.places.length) missed.push(el('p', {class: 'big'}, g.scanned < .02 ? TEXT.nothing : g.nodata + g.failed < .05 ? TEXT.none : TEXT.nonePart));
+      if (!scan.places.length) missed.push(el('p', {class: 'big'}, g.scanned < .02 ? TEXT.nothing : g.nodata + g.failed < .05 ? TEXT.none : TEXT.nonePart), unlisted(read(scan)) && el('p', {}, unlisted(read(scan))));
       if (g.nodata >= .05) missed.push(el('p', {}, fill(TEXT.nodata, {a: num(g.nodata, 1), b: num(g.asked, 0)})));
-      if (g.failed > 0) missed.push(alarm(fill(TEXT.failed, {a: num(g.failed, 1), b: num(g.asked, 0)})), saved ? null : acts(TEXT.again));
+      if (g.failed > 0) missed.push(alarm(fill(TEXT.failed, {a: num(Math.max(g.failed, .1), 1), b: num(g.asked, 0)})), saved ? null : acts(TEXT.again));
     }
     if (scan.silent) missed.push(el('p', {}, TEXT.sitesDown + ' ', link(TEXT.again, () => { scan.silent = false; result(); })));
     say(...missed); list();
@@ -459,13 +484,13 @@ function start() {
       return found.length ? [h, ...found.map(row)] : [];
     });
     if (state === 'review') all.push(foot);
-    foot.replaceChildren(...[!saved && !scan.own && scan.ground && scan.ground.scanned >= .02 ? el('p', {}, link(TEXT.terrainFile, terrain)) : null, el('p', {}, out(TEXT.about, HOME)), el('p', {}, TEXT.proof)].filter(Boolean));
+    foot.replaceChildren(...[!saved && read(scan).includes(HEIGHTS) ? el('p', {}, link(TEXT.terrainFile, terrain)) : null, el('p', {}, out(TEXT.about, HOME)), el('p', {}, TEXT.proof)].filter(Boolean));
     // only what is new or moved is touched, so an open place stays as it is while the scan goes on
     let at = $('list').firstChild;
     all.forEach(e => { if (e === at) at = at.nextSibling; else $('list').insertBefore(e, at); });
     while (at) { const next = at.nextSibling; at.remove(); at = next; }
   }
-  const measures = p => p.base ? fill(TEXT.size, {h: num(p.height, 1), w: p.base}) : fill(TEXT.high, {h: num(p.height, 1)});
+  const measures = p => (pictured(p.lidar) ? '≈ ' : '') + (p.base ? fill(TEXT.size, {h: num(p.height, 1), w: p.base}) : fill(TEXT.high, {h: num(p.height, 1)}));
   // a section drawing: all places at the same scale, so a tall mound looks tall and a ploughed one looks flat
   function silhouette(p) {
     const h = p.profile[0] || [], y = v => 42 - Math.max(-90, Math.min(520, v)) * .08;
@@ -482,6 +507,7 @@ function start() {
         number.textContent = p.id + '. '; known.hidden = !p.site || p.site.distance > 50;
         const at = p.lat.toFixed(5) + ', ' + p.lon.toFixed(5), put = (what, ...v) => [el('dt', {}, what), el('dd', {}, ...v)];
         facts.replaceChildren(...put('WGS 84', at, copier(at)), ...scan.system ? put(scan.system, `${p.x} E, ${p.y} N`, copier(`${p.x}, ${p.y}`)) : [],
+          ...p.lidar ? put('LiDAR', resolution(p.lidar) + (pictured(p.lidar) ? '; ' + TEXT.rounded : '')) : [],
           ...p.site ? put(TEXT.site, [p.site.name || TEXT.siteMark, p.site.code && 'RAN ' + p.site.code, p.site.distance && fill(TEXT.siteAway, {d: p.site.distance})].filter(Boolean).join(', ')) : []);
       };
       d.addEventListener('toggle', () => {
@@ -602,7 +628,7 @@ function start() {
     const load = url => new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = () => no(new Error('a picture could not be read')); i.src = url; });
     const write = (text, at, y, size, ink = '#1f282d', bold = false) => { type(size, bold); x.fillStyle = ink; x.fillText(text, at, y); return at + x.measureText(text).width; };
     x.scale(s, s); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
-    write([extent(own), day(Date.now() / 1000)].join(', '), write(own.name || TEXT.title, GAP, 108, 72, '#1f282d', true) + 40, 108, 44, '#56626a');
+    write([extent(own), day(Date.now() / 1000), read(own).length && 'LiDAR ' + read(own).map(resolution).join('; ')].filter(Boolean).join(' · '), write(own.name || TEXT.title, GAP, 108, 72, '#1f282d', true) + 40, 108, 44, '#56626a');
     x.save(); x.translate(GAP, top); x.beginPath(); x.rect(0, 0, side, tall); x.clip(); x.fillStyle = '#e9ebea'; x.fillRect(0, 0, side, tall);
     for (const r of own.reliefs) { const picture = await load(await photo(own, r)), [w, n] = spot(r[1][1][0], r[1][0][1]), [e, z] = spot(r[1][0][0], r[1][1][1]); x.drawImage(picture, w, n, e - w, z - n); }
     own.outline.forEach(r => { x.beginPath(); r.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](...spot(...q))); x.closePath(); x.setLineDash([14, 11]); x.strokeStyle = '#1f282d'; x.lineWidth = 3; x.stroke(); x.setLineDash([]); });
@@ -632,6 +658,7 @@ function start() {
     dress(); draw(scan.outline); whole(); wear('relief'); take(SETUP.result); result();
     return;
   }
+  map.on('zoomend', tint);
   map.on('click', e => { if (state === 'choose') pick(e.latlng, '', false); });
   $('place').placeholder = TEXT.placeholder; $('place').setAttribute('aria-label', TEXT.placeholder); $('size').setAttribute('aria-label', TEXT.extent); $('find').textContent = TEXT.find; $('go').textContent = TEXT.scan;
   $('size').append(...SETUP.sizes.map(k => el('option', {value: k}, fill(TEXT.square, {k}))), el('option', {value: 'commune'}, TEXT.whole));

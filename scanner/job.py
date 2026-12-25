@@ -7,11 +7,11 @@ import time
 
 import numpy as np
 
-from . import engine, geotiff, own, pictures, record
+from . import engine, geotiff, own, pictures, record, shaded
 from .relief import MARGIN
 
 ORDER = {"probable": 0, "look": 1, "hillside": 2}
-CONTENT = 3         # what a finished piece holds; pieces kept from an earlier version of the scanner are scanned again
+CONTENT = 4         # what a finished piece holds; pieces kept from an earlier version of the scanner are scanned again
 STEPS = {"terrain": 0.35, "search": 0.5, "measure": 0.15}       # steps of the work on a piece and their share of the bar
 
 
@@ -158,13 +158,19 @@ class Scan:
         area, squares = engine.read(piece, self.tiles, self._report)
         places = engine.find(area, piece, self.model, self._report)
         ground = self.tiles.fine([(p["e"], p["n"]) for p in places], pictures.BLOCK)
-        for p, (z, cell, _, _) in zip(places, ground):
-            lon, lat = pictures.to_wgs.transform(p["e"], p["n"])
-            p.update(lat=round(lat, 6), lon=round(lon, 6), profile=pictures.profiles(area, p["e"], p["n"]),
-                     picture=pictures.data_uri(pictures.close_view(area, p["e"], p["n"])), **record.size(z, cell))
+        for i, p in enumerate(places):
+            e, n = p["e"], p["n"]
+            lon, lat = pictures.to_wgs.transform(e, n)
+            p["lidar"] = None if self.mine else engine.lidar(area, e - 20, n - 20, e + 20, n + 20)
+            if p["lidar"] not in (None, shaded.HEIGHTS):
+                ground[i] = area.window(e, n, pictures.BLOCK, 1), 1.0, e, n
+            p.update(lat=round(lat, 6), lon=round(lon, 6), profile=pictures.profiles(area, e, n),
+                     picture=pictures.data_uri(pictures.close_view(area, e, n)), **record.size(*ground[i][:2]))
+            if p["altitude"] is not None and p["lidar"] not in (None, shaded.HEIGHTS):
+                p["altitude"] = round(p["altitude"])
         blocks = [pictures.block(*g) for g in ground]
         result = {"places": places, "blocks": blocks, "squares": squares, "relief": None, "content": CONTENT}
-        if any(share for _, _, _, share, _ in squares):
+        if any(s[3] for s in squares):
             image, result["relief"] = pictures.overlay(area, piece, self.metres)
             _write(self._path(piece, "webp"), image)
         _write(self._path(piece), json.dumps(result))
@@ -204,12 +210,14 @@ class Scan:
 
     # ── the ground ───────────────────────────────────────────────────────────────────────────────────────────────
     def ground(self):
-        """km2 asked for, scanned, without terrain data and not downloaded, plus the squares that were not scanned."""
+        """km2 asked for, scanned, without terrain data and not downloaded; the resolution of the terrain model in m, that of the
+        largest part first, with its km2; and the squares that were not scanned."""
         with self._lock:
             squares = [(piece, *s) for piece, r in self.results.items() for s in r["squares"]]
         km = {"asked": sum((e - w) * (n - s) for w, s, e, n in self.pieces) / 1e6, "scanned": 0.0, "nodata": 0.0, "failed": 0.0}
-        missing = []
-        for (w, s, a, b), n, e, state, share, size in squares:
+        missing, lidar = [], {}
+        for (w, s, a, b), n, e, state, share, size, cell in squares:
+            lidar[cell] = lidar.get(cell, 0) + share * size
             if state == "failed":
                 km["failed"] += size
             else:
@@ -220,7 +228,8 @@ class Scan:
                 missing.append({"state": state, "outline": pictures.outline(*corners)})
         if self.mine:                                   # around files that are not in Stereo 70 the squares are never full
             km, missing = {**km, "asked": self.mine["km2"], "nodata": 0.0}, []
-        return {**{k: round(v, 2) for k, v in km.items()}, "missing": missing}
+        parts = [] if self.mine else [[cell, round(v, 2)] for cell, v in sorted(lidar.items(), key=lambda p: -p[1]) if v >= 0.02]
+        return {**{k: round(v, 2) for k, v in km.items()}, "lidar": parts, "missing": missing}
 
     def progress(self):
         """How far the scan is: 0-1, the current step and the seconds left at the pace of this scan (None while unknown)."""
@@ -257,7 +266,8 @@ class Scan:
         return in_romania(self.box)
 
     def terrain(self, path):
-        """The scanned ground as a GeoTIFF: in cells of 0.5 m up to 9 km2, of 1 m beyond. Tiles that lie here are used."""
+        """The published heights of the scanned ground as a GeoTIFF: in cells of 0.5 m up to 9 km2, of 1 m beyond. Tiles that lie
+        here are used."""
         w, s, e, n = self.box
         cell = 0.5 if (e - w) * (n - s) <= 9e6 else 1.0
         per = round(1000 / cell)

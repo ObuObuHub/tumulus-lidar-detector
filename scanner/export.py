@@ -5,24 +5,33 @@ import json
 import zipfile
 from xml.sax.saxutils import escape
 
+from .shaded import HEIGHTS
+
 KINDS = {"probable": "probable mound", "look": "worth a second look", "hillside": "on a hillside"}
 COLOURS = {"probable": "ff1f3dcc", "look": "ff1b8ac9", "hillside": "ff7a7a7a"}
-COLUMNS = ("nr group height_m diameter_m volume_m3 altitude_m lat lon east north crs commune county siruta "
+COLUMNS = ("nr group height_m diameter_m volume_m3 altitude_m lidar heights lat lon east north crs commune county siruta "
            "ran_code ran_name ran_distance_m").split()
 
 
+def resolution(cell):
+    """"1+5" -> "1 m, in places 5 m"."""
+    return cell and ", in places ".join(f"{m} m" for m in cell.split("+"))
+
+
 def record(p):
-    """Everything known about a place. The diameter is that of the base; east and north are in Stereo 70, or in the system of
-    the user's own terrain, which `crs` names; RAN is the National Archaeological Record of Romania."""
+    """Everything known about a place. The diameter is that of the base; `lidar` is the resolution of the terrain model, and
+    `heights` says whether its heights were read or worked back from shaded pictures; east and north are in Stereo 70, or in the
+    system of the user's own terrain, which `crs` names; RAN is the National Archaeological Record of Romania."""
     site = p["site"] or {}
-    return dict(zip(COLUMNS, (p["id"], KINDS[p["kind"]], p["height"], p["base"], p["volume"], p["altitude"], p["lat"], p["lon"], p["x"], p["y"], p["crs"],
+    return dict(zip(COLUMNS, (p["id"], KINDS[p["kind"]], p["height"], p["base"], p["volume"], p["altitude"], resolution(p["lidar"]),
+                              "measured" if p["lidar"] in (None, HEIGHTS) else "approximate", p["lat"], p["lon"], p["x"], p["y"], p["crs"],
                               p["commune"], p["county"], p["siruta"], site.get("code"), site.get("name"), site.get("distance"))))
 
 
 def _line(p):
-    site = p["site"]
-    return f"{KINDS[p['kind']]}, {p['height']:.1f} m high" + (f", {p['base']} m across" if p["base"] else "") + (
-        f". RAN {site['code']} {site['name']}" if site and site["code"] else "")
+    site, about = p["site"], "" if p["lidar"] in (None, HEIGHTS) else "about "
+    return f"{KINDS[p['kind']]}, {about}{p['height']:.1f} m high" + (f", {p['base']} m across" if p["base"] else "") + (
+        f". LiDAR {resolution(p['lidar'])}" if p["lidar"] else "") + (f". RAN {site['code']} {site['name']}" if site and site["code"] else "")
 
 
 def table(places):

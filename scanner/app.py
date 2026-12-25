@@ -1,7 +1,9 @@
 """The page of the scanner and what answers it: a small server on this computer, or a Colab notebook."""
 import base64
+import collections
 import glob
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -9,7 +11,9 @@ import shutil
 import threading
 import time
 
-from . import export, job, own, pictures, record
+import numpy as np
+
+from . import export, job, own, pictures, record, shaded
 from .tiles import Tiles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,11 +31,6 @@ def page(setup):
     with open(os.path.join(HERE, "ground.js"), encoding="utf-8") as f:
         html = html.replace("/*GROUND*/", f.read())
     return html.replace("/*SETUP*/", json.dumps(setup, ensure_ascii=False).replace("</", "<\\/"))
-
-
-def coverage():
-    with open(os.path.join(HERE, "coverage.geojson")) as f:
-        return json.load(f)
 
 
 def heading(id, scan):
@@ -68,7 +67,7 @@ class App:
             shutil.rmtree(f, ignore_errors=True)
 
     def setup(self, mode):
-        return {"mode": mode, "text": self.text, "coverage": coverage(), "sizes": SIZES, "slow": self.model.device == "cpu"}
+        return {"mode": mode, "text": self.text, "zones": shaded.zones(), "sizes": SIZES, "slow": self.model.device == "cpu"}
 
     def answer(self, name, args):
         if name not in CALLS:
@@ -89,9 +88,20 @@ class App:
             box = job.box_around(lat, lon, min(float(km), max(SIZES)))
             id = "_".join(map(str, box))
         west, south, east, north = box
-        if not any(self.tiles.exists(n, e) for n in range(south // 1000, (north - 1) // 1000 + 1) for e in range(west // 1000, (east - 1) // 1000 + 1)):
+        if not (self.tiles.pictures and job.in_romania(box)) and not any(
+                self.tiles.exists(n, e) for n in range(south // 1000, (north - 1) // 1000 + 1) for e in range(west // 1000, (east - 1) // 1000 + 1)):
             return None
         return id, box, here if km == "commune" else None, here.title if here else ""
+
+    def _lidar(self, box, commune):
+        """Resolution of the terrain model in a rectangle or a commune, that of the largest part first."""
+        west, south, east, north = box
+        seen = collections.Counter()
+        for e, n in itertools.product(np.linspace(west, east, 9)[1:-1], np.linspace(south, north, 9)[1:-1]):
+            if not commune or record.inside(commune.rings, e, n):
+                lon, lat = pictures.to_wgs.transform(e, n)
+                seen[shaded.HEIGHTS if self.tiles.exists(int(n // 1000), int(e // 1000)) else shaded.zone(lat, lon)] += 1
+        return [cell for cell, _ in seen.most_common() if cell]
 
     def area(self, lat, lon, km):
         """What a scan here would cover, and how long it would take."""
@@ -100,12 +110,12 @@ class App:
             return {"error": "outside"}
         _, box, commune, name = asked
         km2 = _km2(job.pieces(box, commune))
-        return {"name": name, "km2": km2, "minutes": km2 * PACE[self.model.device] / 60, "outline": job.outline(box, commune)}
+        return {"name": name, "km2": km2, "minutes": km2 * PACE[self.model.device] / 60, "outline": job.outline(box, commune), "lidar": self._lidar(box, commune)}
 
     def locate(self, east, north):
-        """Stereo 70 -> latitude, longitude. Surveyors write the north first, so the order that falls on terrain is taken."""
+        """Stereo 70 -> latitude, longitude. Surveyors write the north first, so when only one order falls in Romania it is taken."""
         orders = [(float(east), float(north)), (float(north), float(east))]
-        e, n = next(((e, n) for e, n in orders if self.tiles.exists(int(n // 1000), int(e // 1000))), orders[0])
+        e, n = next(((e, n) for e, n in orders if record.commune_at(e, n)), orders[0])
         lon, lat = pictures.to_wgs.transform(e, n)
         return {"lat": lat, "lon": lon}
 

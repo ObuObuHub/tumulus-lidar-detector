@@ -5,7 +5,8 @@ Andrei Chiper-Leferman, December 2026
 Ploughing flattens burial mounds (tumuli, kurgans), and many are in no register. We present a detector that finds them
 in airborne LiDAR of ploughed land, worn ones included. In two areas of north-east Romania, where it was not trained,
 it finds 78% and 77% of the mounds that still rise 1 m or more, the same share as in Dolj, where some of the mounds
-were used in training.
+were used in training. In most of the country only shaded pictures of coarser terrain models are at hand; there it finds
+about half of them.
 
 ## Method
 
@@ -53,6 +54,36 @@ Niculiță (2020), CC BY 4.0.
 **Figure 3.** Northern Iași and eastern Botoșani: the 130 mounds on the old maps, and the 60 probable mounds that are
 on no map and not in RAN; a few of these are a building, hedges or banks.
 
+## The rest of Romania
+
+The scanner reads published heights in four counties only: Dolj, Gorj, Mehedinți and Caraș-Severin (LAKI III, 0.5 m). For the
+rest of the country it reads RO-LiDAR GeoQuickView (Hegyi 2026), which shows the terrain models of ANCPI as relief lit from the
+north-west. The brightness of a point gives the slope of the ground towards the light, and the heights are worked back from the
+slopes; shapes wider than some 300 m come from a public elevation model with 30 m cells. These heights are approximate, as a
+rule too low: at 5 m, about 0.6 of those measured at 0.5 m.
+
+| LiDAR resolution | Part of Romania | Mounds of | Found | The same mounds in the original heights |
+|---|---|---|---|---|
+| 1 m | 11% | Dolj | 81 of 98 (83%) | 79 of 98 |
+| 1 m, in places 5 m | 15% | Jijia Hills | 39 of 82 (48%) | 64 of 82 |
+| 2 m, in places 5 m | 21% | Dolj | 14 of 31 (45%) | 28 of 31 |
+| 3 m | 3% | not tested | | |
+| 5 m | 38% | Dolj | 73 of 131 (56%) | 98 of 131 |
+
+**Table 2.** Mounds 1 m or higher today, found in shaded pictures at each resolution and in the original heights (0.5 m in Dolj,
+5 m in the Jijia Hills); 95% confidence intervals 74–89%, 37–58%, 29–62% and 47–64%. The mounds are some of those in Table 1,
+taken at random where not all were used. The pictures of Dolj used for 1 m are drawn from the 0.5 m model in the same way as
+those of the 1 m counties.
+
+Outside the four counties the scanner was also tried at 530 points of the national register. It lists a place within 100 m of
+92 of them (17%), against 9 of 531 points moved by 300–800 m. At most of the registered points the relief shows no mound: many
+are levelled, and some lie 100–200 m from the registered position.
+
+In a coarse terrain model, the steps of the model itself look like low mounds. Except at 0.5 m and 1 m, places that read lower
+than 0.7 m, about 1 m in reality, are therefore left out. Even so, on 72 km² of plain chosen at random the scanner lists 65
+places at 5 m, against 21 at 0.5 m. Seen one by one, about one in five of those at 5 m has the shape of a mound; the rest are
+steps of the model, roads and banks.
+
 ## Limits
 
 Detections outside the inventory of Niculiță have not been checked in the field. Levelled mounds cannot be found, low
@@ -65,8 +96,8 @@ Special thanks to **Dr. Alexandru Hegyi** and **Dr. Mehdi Nourelahi** for their 
 ## Data
 
 Code, weights and terrain: https://github.com/ObuObuHub/tumulus-lidar-detector. The positions of the training mounds
-are withheld to protect them from looting. Terrain: © ANCPI (Romania), DHM (Denmark). Danish register: *Fund og
-Fortidsminder*. Old maps: geo-spatial.org, eHarta.
+are withheld to protect them from looting. Terrain: © ANCPI (Romania), partly through RO-LiDAR GeoQuickView (Hegyi 2026);
+DHM (Denmark); Terrain Tiles (Mapzen; EU-DEM, SRTM). Danish register: *Fund og Fortidsminder*. Old maps: geo-spatial.org, eHarta.
 
 ## References
 
@@ -74,6 +105,7 @@ Fortidsminder*. Old maps: geo-spatial.org, eHarta.
 - Brașoveanu, C., Asăndulesei, A., Brunchi, R.-A. (2025). Restoring the barrow landscape of NE Romania: initial reflections. *Journal of Ancient History and Archaeology* 12(1). https://jaha.org.ro/index.php/JAHA/article/view/1224
 - Čož, N., Corns, A., Curran, S., Kocev, D., Kokalj, Ž. (2026). Automatic detection of archaeological features from airborne laser scanning data using deep learning: Development and evaluation of the ADAF tool. *Journal of Archaeological Science: Reports* 71:105733. doi:10.1016/j.jasrep.2026.105733
 - Guyot, A., Hubert-Moy, L., Lorho, T. (2018). Detecting Neolithic Burial Mounds from LiDAR-Derived Elevation Data Using a Multi-Scale Approach and Machine Learning Techniques. *Remote Sensing* 10(2):225. doi:10.3390/rs10020225
+- Hegyi, A. (2026). RO-LiDAR GeoQuickView: A Web Platform for Exploring Public LiDAR-Derived Elevation Data in Romania. arXiv:2606.08876. https://arxiv.org/abs/2606.08876
 - Hesse, R. (2010). LiDAR-derived Local Relief Models – a new tool for archaeological prospection. *Archaeological Prospection* 17(2):67–72. doi:10.1002/arp.374
 - Niculiță, M. (2020). Geomorphometric Methods for Burial Mound Recognition and Extraction from High-Resolution LiDAR DEMs. *Sensors* 20(4):1192. doi:10.3390/s20041192. Dataset, CC BY 4.0: doi:10.5281/zenodo.3628795
 - Sobotkova, A., Weissova, B. (2020). Soviet topographic maps and burial mounds of the Yambol province: digital workflow for mortuary landscape verification. *Archaeological Prospection* 27(3):253–262. doi:10.1002/arp.1769

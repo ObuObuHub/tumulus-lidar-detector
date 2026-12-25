@@ -5,6 +5,7 @@ folders when they have it; otherwise it is downloaded once from the project's pu
 terrain model may have cells of 0.25, 0.5, 1 or 2 m.
 """
 import collections
+import functools
 import json
 import math
 import os
@@ -167,6 +168,14 @@ class Tiles:
         self._index = None
         self._recent = collections.OrderedDict()     # neighbouring work blocks share their border tiles
         self._lock = threading.Lock()
+
+    @functools.cached_property
+    def pictures(self):
+        """The ground beyond the tiles, worked back from shaded pictures (see shaded.py); None without the network."""
+        if not self.download:
+            return None
+        from .shaded import Pictures
+        return Pictures(os.path.join(self.cache, "pictures"))
 
     def index(self):
         """Tiles of the public copy: {'<n>_<e>': [release, id]}."""
