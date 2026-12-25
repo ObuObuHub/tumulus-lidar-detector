@@ -80,8 +80,8 @@ needed; `--tiles FOLDER` uses tiles already on your computer.
 
 ## Cite
 
-Chiper-Leferman, A. (2026). *Detecting burial mounds in Romanian LiDAR*.
-https://github.com/ObuObuHub/tumulus-lidar-detector
+Chiper-Leferman, A. (2026). *Detecting burial mounds in Romanian LiDAR*. Zenodo.
+https://doi.org/10.5281/zenodo.25642065
 
 ## License
 

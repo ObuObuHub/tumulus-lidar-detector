@@ -7,5 +7,6 @@ authors:
     given-names: Andrei
 version: "2.1"
 date-released: "2026-12-25"
+doi: 10.5281/zenodo.25642065
 url: https://github.com/ObuObuHub/tumulus-lidar-detector
 license: MIT
