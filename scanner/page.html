@@ -151,7 +151,7 @@ const TEXT = Object.assign({
   faster: 'A graphics card makes it ten times faster: in the menu, Runtime, Change runtime type, T4 GPU.',
   searching: 'Searching for {q}…', notFound: 'No place called “{q}” was found in Romania. Try another spelling or tap the map.', searchDown: 'The place search is not answering. Tap the map instead.',
   outside: 'There is no terrain data outside Romania.',
-  lidar: 'LiDAR resolution', cell: '{a} m', cells: '{a} m, in places {b} m', rounded: 'heights approximate',
+  lidar: 'LiDAR resolution', cell: '{a}\u00a0m', cells: '{a}\u00a0m, in places {b}\u00a0m', rounded: 'heights approximate',
   low: 'Mounds lower than about 1 m are not listed at this resolution.', lowOnly: 'Mounds lower than about 1 m are listed only where it is {a}.',
   terrain: 'Reading the terrain', search: 'Looking for mounds', measure: 'Measuring the places found', left: '{time} left',
   probable1: '1 probable mound', probableN: '{n} probable mounds', look1: '1 place worth a second look', lookN: '{n} places worth a second look',
@@ -491,9 +491,10 @@ function start() {
     while (at) { const next = at.nextSibling; at.remove(); at = next; }
   }
   const measures = p => (pictured(p.lidar) ? '≈ ' : '') + (p.base ? fill(TEXT.size, {h: num(p.height, 1), w: p.base}) : fill(TEXT.high, {h: num(p.height, 1)}));
-  // a section drawing: all places at the same scale, so a tall mound looks tall and a ploughed one looks flat
+  // a section drawing: all places at the same scale, so a tall mound looks tall and a ploughed one looks flat; above 5.2 m the scale is smaller
+  const section = p => { const h = p.profile[0] || [], most = Math.max(520, ...h); return h.map(v => Math.max(-90, v * 520 / most)); };
   function silhouette(p) {
-    const h = p.profile[0] || [], y = v => 42 - Math.max(-90, Math.min(520, v)) * .08;
+    const h = section(p), y = v => 42 - v * .08;
     return `<svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><path fill="${colour(p.kind)}" fill-opacity="${p.kind === 'probable' ? .85 : .45}" d="M0 50L0 ${y(h[0] || 0)}${h.map((v, i) => `L${((i + .5) * 200 / h.length).toFixed(1)} ${y(v).toFixed(1)}`).join('')}L200 ${y(h[h.length - 1] || 0)}L200 50Z"/></svg>`;
   }
   function row(p) {
@@ -643,9 +644,9 @@ function start() {
     x.strokeStyle = '#1f282d'; x.lineWidth = 3; x.beginPath(); x.moveTo(GAP, top + tall + 18); x.lineTo(GAP, top + tall + 32); x.lineTo(GAP + ruler * metre, top + tall + 32); x.lineTo(GAP + ruler * metre, top + tall + 18); x.stroke();
     write(TEXT.legend, write(ruler < 1000 ? ruler + ' m' : ruler / 1000 + ' km', GAP + ruler * metre + 16, top + tall + 42, 34) + 50, top + tall + 42, 34, '#56626a');
     for (const [i, p] of places.entries()) {
-      const left = GAP + i % ROW * (cell + GAP), y = below + Math.floor(i / ROW) * high, h = p.profile[0] || [], base = y + cell + 58;
+      const left = GAP + i % ROW * (cell + GAP), y = below + Math.floor(i / ROW) * high, h = section(p), base = y + cell + 58;
       x.drawImage(await load(p.picture), left, y, cell, cell);
-      x.beginPath(); x.moveTo(left, base + 8); h.forEach((v, j) => x.lineTo(left + j * cell / (h.length - 1), base - Math.max(-90, Math.min(520, v)) * .1)); x.lineTo(left + cell, base + 8); x.fillStyle = colour(p.kind); x.fill();
+      x.beginPath(); x.moveTo(left, base + 8); h.forEach((v, j) => x.lineTo(left + j * cell / (h.length - 1), base - v * .1)); x.lineTo(left + cell, base + 8); x.fillStyle = colour(p.kind); x.fill();
       write(measures(p), write(p.id + '. ', left, base + 44, 31, '#5b1d0c', true), base + 44, 31); write(p.lat.toFixed(5) + ', ' + p.lon.toFixed(5), left, base + 80, 31, '#56626a');
     }
     write([TILES.relief.credit, TEXT.title + ', ' + HOME.replace('https://', '')].join(' · '), GAP, H - 28, 30, '#56626a');
