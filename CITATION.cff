@@ -5,6 +5,7 @@ type: software
 authors:
   - family-names: Chiper-Leferman
     given-names: Andrei
-date-released: "2026-12-24"
+version: "2.1"
+date-released: "2026-12-25"
 url: https://github.com/ObuObuHub/tumulus-lidar-detector
 license: MIT

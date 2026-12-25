@@ -85,13 +85,14 @@ Outside the four counties the scanner was also tried at 679 points of the nation
 are levelled, and some lie 100–200 m from the registered position.
 
 Except at 0.5 m and 1 m, places that read lower than 0.7 m, about 1 m in reality, are left out. Even so, on 72 km² of plain
-chosen at random the scanner lists 41 places at 5 m, against 21 at 0.5 m. Seen one by one, about one in four of those at 5 m has
-the shape of a mound; the rest are steps of the terrain model, roads and banks.
+chosen at random where the relief is at 5 m, the scanner lists 41 places, against 21 on another 72 km² at 0.5 m. Seen one by
+one, about one in four of those at 5 m has the shape of a mound; the rest are steps of the terrain model, roads and banks.
 
 ## Limits
 
 Detections outside the inventory of Niculiță have not been checked in the field. Levelled mounds cannot be found, low
-ones are mostly missed, and those narrower than 16 m are left out.
+ones are mostly missed, and those narrower than 16 m are left out. Places on slopes steeper
+than 6° are marked apart and are not counted here.
 
 ## Acknowledgements
 
