@@ -22,8 +22,8 @@ opens anywhere.
 ![Resolution of the LiDAR terrain models across Romania](assets/figs/resolution.png)
 
 The scanner shows the resolution before each scan and beside each place it finds. The finer it is, the more it finds: of the
-same mounds of Dolj, all 1 m or higher, 75% at 0.5 m and 56% at 5 m. Except at 0.5 m and 1 m, mounds lower than about 1 m
-are not listed.
+same mounds of Dolj, all 1 m or higher, 75% at 0.5 m and about half at 5 m. Except at 0.5 m and 1 m, mounds lower than about
+1 m are not listed.
 
 Only at 0.5 m are the heights read as they were published. Elsewhere they are worked back from the shaded pictures of
 [RO-LiDAR GeoQuickView](https://arxiv.org/abs/2606.08876) (A. Hegyi) and are approximate, as a rule too low.

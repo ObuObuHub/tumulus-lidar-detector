@@ -62,18 +62,20 @@ north-west. The brightness of a point gives the slope of the ground towards the 
 slopes; shapes wider than some 300 m come from a public elevation model with 30 m cells. These heights are approximate, as a
 rule too low: at 5 m, about 0.6 of those measured at 0.5 m.
 
-| LiDAR resolution | Part of Romania | Mounds of | Found | The same mounds in the original heights |
-|---|---|---|---|---|
-| 1 m | 11% | Dolj | 81 of 98 (83%) | 79 of 98 |
-| 1 m, in places 5 m | 15% | Jijia Hills | 39 of 82 (48%) | 64 of 82 |
-| 2 m, in places 5 m | 21% | Dolj | 14 of 31 (45%) | 28 of 31 |
-| 3 m | 3% | not tested | | |
-| 5 m | 38% | Dolj | 73 of 131 (56%) | 98 of 131 |
+| LiDAR resolution | Part of Romania | Mounds of | Found | A place listed where there is no mound | The same mounds in the original heights |
+|---|---|---|---|---|---|
+| 1 m | 11% | Dolj | 81 of 98 (83%) | 1 of 97 | 79 of 98 |
+| 1 m, in places 5 m | 15% | Jijia Hills | 39 of 82 (48%) | 0 of 82 | 64 of 82 |
+| 2 m, in places 5 m | 21% | Dolj | 14 of 31 (45%) | 1 of 31 | 28 of 31 |
+| 3 m | 3% | not tested | | | |
+| 5 m | 38% | Dolj | 73 of 131 (56%) | 18 of 131 | 98 of 131 |
 
 **Table 2.** Mounds 1 m or higher today, found in shaded pictures at each resolution and in the original heights (0.5 m in Dolj,
 5 m in the Jijia Hills); 95% confidence intervals 74–89%, 37–58%, 29–62% and 47–64%. The mounds are some of those in Table 1,
-taken at random where not all were used. The pictures of Dolj used for 1 m are drawn from the 0.5 m model in the same way as
-those of the 1 m counties.
+taken at random where not all were used. "Where there is no mound" are the same points moved by 300–800 m, away from any mapped
+mound. The pictures of Dolj used for 1 m are drawn from the 0.5 m model in the same way as those of the 1 m counties.
+
+At 5 m some of the matches are therefore due to chance; without them the scanner finds about half of the mounds (49%).
 
 Outside the four counties the scanner was also tried at 530 points of the national register. It lists a place within 100 m of
 92 of them (17%), against 9 of 531 points moved by 300–800 m. At most of the registered points the relief shows no mound: many
