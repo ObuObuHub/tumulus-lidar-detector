@@ -4,18 +4,18 @@ Finds probable burial mounds (tumuli, kurgans) in airborne LiDAR of ploughed pla
 less than a metre. Each detection comes with a view in 3D, its height, diameter and coordinates, and the registered site
 it belongs to, if there is one.
 
-**[Mound and enclosure scanner](https://obuobuhub.github.io/mound-enclosure-scanner/):** finds burial mounds and enclosures together, in your browser, on a computer, a tablet or a phone.
+## [Open the scanner](https://obuobuhub.github.io/mound-enclosure-scanner/)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb)
-**Run it in your browser, with nothing to install:** press ▶, tap the map anywhere in Romania and scan a square or a whole
-commune.
-Open a place to turn it in 3D under the relief, a satellite picture or the old map. *Download* gives everything in one
-file: a picture of the whole area and of every mound, an Excel table, points for Google Earth and GPS, and a page that
-opens anywhere.
+It runs in your browser, on a computer, a tablet or a phone, with nothing to install: choose a place anywhere in Romania and scan a
+square or a whole commune, for burial mounds, for enclosures or for both. Each place opens in four views side by side: relief,
+satellite, military map and 3D. *Download* gives an Excel table, points for Google Earth and GPS, GeoJSON for GIS, and the page
+itself, which opens anywhere.
 
 *Scan my own terrain model* takes a GeoTIFF or an ASCII grid, in any coordinate system, with cells of 5 m or finer.
 
-![A mound opened in the scanner](assets/figs/scanner.jpg)
+<sub>Or, for mounds only, [in Google Colab](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb).</sub>
+
+[![A mound in a page saved from the scanner](assets/figs/scanner.jpg)](https://obuobuhub.github.io/mound-enclosure-scanner/)
 
 ![Detection, measurement, classification](assets/figs/fig1_how_it_works.png)
 
