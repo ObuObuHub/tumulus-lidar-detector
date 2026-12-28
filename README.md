@@ -4,6 +4,8 @@ Finds probable burial mounds (tumuli, kurgans) in airborne LiDAR of ploughed pla
 less than a metre. Each detection comes with a view in 3D, its height, diameter and coordinates, and the registered site
 it belongs to, if there is one.
 
+**[Mound and enclosure scanner](https://obuobuhub.github.io/mound-enclosure-scanner/):** finds burial mounds and enclosures together, in your browser, on a computer, a tablet or a phone.
+
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ObuObuHub/tumulus-lidar-detector/blob/main/demo.ipynb)
 **Run it in your browser, with nothing to install:** press ▶, tap the map anywhere in Romania and scan a square or a whole
 commune.
